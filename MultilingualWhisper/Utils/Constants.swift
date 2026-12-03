@@ -16,6 +16,8 @@ enum Constants {
     // users never see, so it's deliberately left alone unless asked for.
     static let appName = "Nasar Flow"
     static let appVersion = "1.0.0"
+    static let privacyPolicyURL = URL(string: "https://flow.nasar.sg/privacy")!
+    static let supportURL = URL(string: "https://flow.nasar.sg/support")!
 
     // MARK: - Model hosting
     //

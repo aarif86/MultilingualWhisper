@@ -480,7 +480,7 @@ struct KeyboardView: View {
         VStack(spacing: 6) {
             Text("Enable Full Access")
                 .font(.headline)
-            Text("Settings > Keyboard > Keyboards > Nasar Flow > Allow Full Access - needed so this keyboard can open the app to dictate.")
+            Text("Settings > Keyboard > Keyboards > Nasar Flow > Allow Full Access. Needed only so the keyboard can share your dictation with the app. Nothing you type or say leaves your phone.")
                 .font(.caption)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)

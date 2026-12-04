@@ -33,7 +33,7 @@ final class WhisperService {
     /// A text classifier cannot say much about a word or two ("baba baba" reads as
     /// English at 0.3). When the user chose the model themselves and the classifier
     /// is that unsure, the badge follows their choice instead of contradicting it.
-    static func tag(for classification: LanguageClassification, pinnedTo model: WhisperModelType) -> LanguageType {
+    nonisolated static func tag(for classification: LanguageClassification, pinnedTo model: WhisperModelType) -> LanguageType {
         guard classification.confidence < 0.5, let pinned = model.pinnedLanguage else {
             return classification.languageTag
         }

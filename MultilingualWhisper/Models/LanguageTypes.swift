@@ -51,6 +51,17 @@ enum WhisperModelType: String, CaseIterable, Codable, Identifiable {
         }
     }
 
+    /// The language a user means when they pin this model. nil for the models that
+    /// are not tied to one language.
+    var pinnedLanguage: LanguageType? {
+        switch self {
+        case .singlish: return .singlish
+        case .malay: return .malay
+        case .arabic: return .arabic
+        case .english, .multilingual: return nil
+        }
+    }
+
     /// Seeds whisper.cpp's `initial_prompt` for this model - see `Constants` for
     /// the idea. **Temporarily disabled (always nil)**: shipping this alongside
     /// a real-device report of "nothing shows up at all" - a much bigger,

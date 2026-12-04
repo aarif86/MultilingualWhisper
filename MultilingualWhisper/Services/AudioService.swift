@@ -20,7 +20,7 @@ final class AudioService {
             case .permissionDenied: return "Microphone access was denied. Enable it in Settings to record."
             case .alreadyRecording: return "Already recording."
             case .engineSetupFailed: return "Couldn't set up the audio engine."
-            case .flowSessionActive: return "Turn off Flow in Settings first - it's already using the microphone in the background."
+            case .flowSessionActive: return "Flow is using the microphone. Turn Flow off from the switch on Home, then try again."
             }
         }
     }

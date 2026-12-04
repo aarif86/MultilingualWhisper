@@ -19,18 +19,27 @@ struct ContentView: View {
         )
     }
 
+    #if DEBUG
+    @State private var selectedTab = DemoData.initialTab
+    #else
+    @State private var selectedTab = 0
+    #endif
+
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             HomeView(audioService: audioService, whisperService: whisperService, flowSession: flowSession)
                 .tabItem { Label("Home", systemImage: "house") }
+                .tag(0)
 
             NavigationStack {
                 CustomDictionaryView(dictionaryService: customDictionaryService, languageKeywords: userLanguageKeywords)
             }
             .tabItem { Label("Dictionary", systemImage: "textformat.abc") }
+            .tag(1)
 
             SettingsView(modelDownloadService: modelDownloadService)
                 .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tag(2)
         }
         .tint(Brand.goldDeep)
         .fullScreenCover(isPresented: $quickDictateActive) {

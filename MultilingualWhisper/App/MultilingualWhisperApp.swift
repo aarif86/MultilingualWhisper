@@ -43,6 +43,9 @@ struct MultilingualWhisperApp: App {
         _userLanguageKeywords = State(initialValue: languageKeywords)
         _whisperService = State(initialValue: whisper)
         _flowSession = State(initialValue: FlowSessionEngine(whisperService: whisper, modelContainer: modelContainer))
+        #if DEBUG
+        DemoData.seed(container: modelContainer, dictionary: dictionaryService)
+        #endif
     }
 
     var body: some Scene {

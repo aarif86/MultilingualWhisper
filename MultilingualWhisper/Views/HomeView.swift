@@ -26,7 +26,12 @@ struct HomeView: View {
     private let classifier = RuleBasedLanguageClassifier()
 
     init(audioService: AudioService, whisperService: WhisperService, flowSession: FlowSessionEngine) {
-        _viewModel = State(initialValue: TranscriptionViewModel(audioService: audioService, whisperService: whisperService))
+        let transcription = TranscriptionViewModel(audioService: audioService, whisperService: whisperService)
+        transcription.micHandOff = .init(
+            suspend: { _ = flowSession.suspendForAppRecording() },
+            resume: { flowSession.resumeAfterAppRecording() }
+        )
+        _viewModel = State(initialValue: transcription)
         self.flowSession = flowSession
         self.whisperService = whisperService
     }

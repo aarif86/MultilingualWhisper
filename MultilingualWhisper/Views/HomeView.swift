@@ -14,6 +14,7 @@ struct HomeView: View {
     @State private var viewModel: TranscriptionViewModel
     @State private var historyViewModel = HistoryViewModel()
     @State private var showCopiedConfirmation = false
+    @State private var showFlowRecordConflict = false
     @State private var showDeleteAllConfirmation = false
     @State private var showKeyboardSetup = false
     // Survives relaunches on purpose - once dismissed (or once Flow's been
@@ -130,6 +131,20 @@ struct HomeView: View {
             } message: { message in
                 Text(message)
             }
+            .alert("Flow is on", isPresented: $showFlowRecordConflict) {
+                Button("Turn Flow off and record") {
+                    flowSession.end()
+                    // The session releases the microphone synchronously, but the
+                    // audio session needs a moment before a new recording can take it.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        viewModel.toggleRecording(modelContext: modelContext)
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Flow keeps the microphone ready for the Nasar Flow keyboard, so this button can't record at the same time. Turn Flow off to record here, or dictate from the keyboard in any app.")
+            }
             .alert("Copied to clipboard", isPresented: $showCopiedConfirmation) {
                 Button("OK", role: .cancel) {}
             }
@@ -210,7 +225,11 @@ struct HomeView: View {
             actionButtons
 
             RecordButton(isRecording: viewModel.isRecording, level: viewModel.recordingLevel) {
-                viewModel.toggleRecording(modelContext: modelContext)
+                if flowSession.isActive && !viewModel.isRecording {
+                    showFlowRecordConflict = true
+                } else {
+                    viewModel.toggleRecording(modelContext: modelContext)
+                }
             }
             .frame(maxWidth: .infinity)
 

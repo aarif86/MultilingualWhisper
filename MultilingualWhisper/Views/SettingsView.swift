@@ -213,6 +213,8 @@ struct SettingsView: View {
                     Text("Built for Singapore's multilingual community.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    Link("Privacy Policy", destination: Constants.privacyPolicyURL)
+                    Link("Support", destination: Constants.supportURL)
                 }
             }
             .navigationTitle("Settings")

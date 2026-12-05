@@ -11,6 +11,8 @@ struct MultilingualWhisperApp: App {
     @State private var customDictionaryService: CustomDictionaryService
     @State private var userLanguageKeywords: UserLanguageKeywords
     @State private var flowSession: FlowSessionEngine
+    // Receives Apple Watch dictation clips - see WatchBridge.
+    @State private var watchBridge: WatchBridge
     @State private var quickDictateActive = false
     @State private var quickDictateSessionID = UUID()
     @State private var showFlowActivation = false
@@ -43,6 +45,9 @@ struct MultilingualWhisperApp: App {
         _userLanguageKeywords = State(initialValue: languageKeywords)
         _whisperService = State(initialValue: whisper)
         _flowSession = State(initialValue: FlowSessionEngine(whisperService: whisper, modelContainer: modelContainer))
+        let bridge = WatchBridge(whisperService: whisper, modelContainer: modelContainer)
+        bridge.start()
+        _watchBridge = State(initialValue: bridge)
     }
 
     var body: some Scene {

@@ -64,7 +64,10 @@ final class FlowSessionEngine {
     private var liveActivity: Activity<FlowActivityAttributes>?
     private var idleTimer: Timer?
     /// See `checkIdle` - injectable so tests don't wait half an hour.
-    private let idleTimeout: TimeInterval
+    private let idleTimeoutOverride: TimeInterval?
+    private var idleTimeout: TimeInterval {
+        idleTimeoutOverride ?? TimeInterval(settings.flowIdleMinutes * 60)
+    }
     private let latencyLog: LatencyLog
 
     // `nonisolated(unsafe)`: read-only after init, touched from `convert`
@@ -81,13 +84,13 @@ final class FlowSessionEngine {
         whisperService: WhisperService,
         modelContainer: ModelContainer,
         settings: AppSettings = .shared,
-        idleTimeout: TimeInterval = Constants.flowSessionIdleTimeout,
+        idleTimeout: TimeInterval? = nil,
         latencyLog: LatencyLog = .shared
     ) {
         self.whisperService = whisperService
         self.modelContext = ModelContext(modelContainer)
         self.settings = settings
-        self.idleTimeout = idleTimeout
+        self.idleTimeoutOverride = idleTimeout
         self.latencyLog = latencyLog
 
         // Registered immediately at app launch (this is created as app-level
@@ -243,7 +246,7 @@ final class FlowSessionEngine {
     /// always visible at the top of the screen with a one-tap Off. Every call is
     /// a no-op when Live Activities are unavailable (Settings, Simulator, tests).
     private func startLiveActivity() {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard settings.showLiveActivity, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let now = Date()
         let content = ActivityContent(state: FlowActivityAttributes.ContentState(isRecording: false, since: now), staleDate: nil)
         do {

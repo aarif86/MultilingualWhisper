@@ -21,7 +21,7 @@ final class TabNavigationUITests: XCTestCase {
 
         app.tabBars.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Set Up Keyboard"].exists)
+        XCTAssertTrue(app.buttons["Set up the Nasar Flow keyboard"].exists)
     }
 
     func testCanNavigateBackToHomeTabFromSettings() throws {

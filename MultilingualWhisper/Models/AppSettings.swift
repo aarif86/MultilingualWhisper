@@ -78,6 +78,17 @@ final class AppSettings {
         didSet { defaults.set(vocabularyHints, forKey: Keys.vocabularyHints) }
     }
 
+    /// How long Flow stays on with no dictation before it switches itself off, in
+    /// minutes. Read each time the idle deadline is set, so a change applies at once.
+    var flowIdleMinutes: Int {
+        didSet { defaults.set(flowIdleMinutes, forKey: Keys.flowIdleMinutes) }
+    }
+
+    /// Show the "Flow is on" Live Activity on the Lock Screen and Dynamic Island.
+    var showLiveActivity: Bool {
+        didSet { defaults.set(showLiveActivity, forKey: Keys.showLiveActivity) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
 
@@ -91,6 +102,8 @@ final class AppSettings {
         self.keepRecentAudio = defaults.object(forKey: Keys.keepRecentAudio) as? Bool ?? true
         self.skipSilence = defaults.object(forKey: Keys.skipSilence) as? Bool ?? true
         self.vocabularyHints = defaults.object(forKey: Keys.vocabularyHints) as? Bool ?? false
+        self.flowIdleMinutes = defaults.object(forKey: Keys.flowIdleMinutes) as? Int ?? Int(Constants.flowSessionIdleTimeout / 60)
+        self.showLiveActivity = defaults.object(forKey: Keys.showLiveActivity) as? Bool ?? true
     }
 
     private enum Keys {
@@ -104,5 +117,7 @@ final class AppSettings {
         static let keepRecentAudio = "settings.keepRecentAudio"
         static let skipSilence = "settings.skipSilence"
         static let vocabularyHints = "settings.vocabularyHints"
+        static let flowIdleMinutes = "settings.flowIdleMinutes"
+        static let showLiveActivity = "settings.showLiveActivity"
     }
 }

@@ -1,9 +1,9 @@
 name: Watch build
 
 # Builds the Apple Watch companion for the Watch Simulator (no signing, no
-# secrets). The Watch app is not part of the iPhone release yet - see the
-# NasarFlowWatch comment in project.yml. The iPhone-side half (WatchBridge) is
-# compiled and unit-tested by ci.yml like everything else.
+# secrets). The Watch app is embedded in the iPhone app, so Xcode also builds the
+# iPhone target, which needs whisper.xcframework (same cached build as ci.yml).
+# The iPhone-side half (WatchBridge) is unit-tested by ci.yml.
 
 on:
   pull_request:
@@ -20,9 +20,25 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
+      - name: Cache whisper.xcframework
+        id: whisper-cache
+        uses: actions/cache@v4
+        with:
+          path: vendor/whisper.cpp/build-apple
+          key: whisper-xcframework-${{ hashFiles('vendor/whisper.cpp/src/**', 'vendor/whisper.cpp/include/**', 'vendor/whisper.cpp/ggml/**', 'vendor/whisper.cpp/build-xcframework.sh') }}
+      - name: Build whisper.xcframework
+        if: steps.whisper-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          brew install cmake || true
+          cd vendor/whisper.cpp
+          chmod +x build-xcframework.sh
+          ./build-xcframework.sh
       - run: brew install xcodegen && xcodegen generate
       - name: Build the Watch app for the Watch Simulator
         run: |

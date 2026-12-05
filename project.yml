@@ -136,6 +136,10 @@ targets:
       # bundle ID, App ID and profile ("Nasar Flow Widgets"); see README.
       - target: NasarFlowWidgets
         embed: true
+      # Apple Watch companion - own App ID + profile ("Nasar Flow Watch"),
+      # APPLE_WATCH_PROVISIONING_PROFILE_BASE64 secret; see docs/WATCH-COMPANION.md.
+      - target: NasarFlowWatch
+        embed: true
       - package: ZIPFoundation
     scheme:
       testTargets:
@@ -216,11 +220,10 @@ targets:
         PROVISIONING_PROFILE_SPECIFIER: "Nasar Flow Widgets"
 
   # Apple Watch companion: record on the Watch, transcribe on the iPhone (see
-  # docs/WATCH-COMPANION.md). NOT yet embedded in the iPhone app: embedding needs
-  # its own App ID and provisioning profile (com.multilingualwhisper.app.watchkitapp)
-  # and a fourth profile secret in release.yml, and a signed archive fails
-  # outright if the profile is missing. Until then it builds on its own
-  # (watch.yml) and the iPhone release is unaffected.
+  # docs/WATCH-COMPANION.md). Embedded in the iPhone app; needs its own App ID and
+  # provisioning profile ("Nasar Flow Watch", com.multilingualwhisper.app.watchkitapp)
+  # and the APPLE_WATCH_PROVISIONING_PROFILE_BASE64 secret - a signed archive fails
+  # outright if the profile is missing. watch.yml still builds it unsigned.
   NasarFlowWatch:
     type: application
     platform: watchOS
@@ -240,6 +243,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.multilingualwhisper.app.watchkitapp
+        PROVISIONING_PROFILE_SPECIFIER: "Nasar Flow Watch"
         TARGETED_DEVICE_FAMILY: "4"
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"

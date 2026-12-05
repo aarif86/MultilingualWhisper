@@ -154,6 +154,11 @@ targets:
       path: Generated/NasarFlowKeyboard.Info.plist
       properties:
         CFBundleDisplayName: "Nasar Flow"
+        # Track the app's version/build (release.yml bumps CURRENT_PROJECT_VERSION
+        # on the command line for every target). Without these XcodeGen writes
+        # a hardcoded 1.0 / 1, which no longer matches the host app.
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
@@ -188,6 +193,11 @@ targets:
       path: Generated/NasarFlowWidgets.Info.plist
       properties:
         CFBundleDisplayName: "Nasar Flow"
+        # Track the app's version/build (release.yml bumps CURRENT_PROJECT_VERSION
+        # on the command line for every target). Without these XcodeGen writes
+        # a hardcoded 1.0 / 1, which no longer matches the host app.
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:

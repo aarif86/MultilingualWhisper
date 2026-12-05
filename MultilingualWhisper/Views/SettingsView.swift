@@ -43,6 +43,7 @@ struct SettingsView: View {
                             Text(mode.rawValue).tag(mode)
                         }
                     }
+                    .pickerStyle(.menu)
                 }
 
                 Section {

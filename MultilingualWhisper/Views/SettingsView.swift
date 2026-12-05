@@ -218,8 +218,6 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
-            .scrollContentBackground(.hidden)
-            .background(Brand.paper)
             .onAppear { debugRefreshTrigger.toggle() }
             .sheet(isPresented: $showKeyboardSetup) {
                 KeyboardSetupView()

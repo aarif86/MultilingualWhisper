@@ -78,6 +78,8 @@ final class WhisperService {
     }
 
     private(set) var lastTimings: DecodeTimings?
+    /// The text of the most recent decode before the dictionary and cleanup ran.
+    private(set) var lastRawText: String?
     private var formatSeconds: TimeInterval = 0
 
     /// Whether `model` can be used right now (downloaded), for UI that offers a
@@ -615,6 +617,7 @@ final class WhisperService {
     private func finalize(_ text: String) -> String {
         let started = Date()
         defer { formatSeconds += Date().timeIntervalSince(started) }
+        lastRawText = text
         let corrected = customDictionary.apply(to: text)
         return TranscriptFormatter.format(corrected, level: cleanupLevel(), profile: activeStyle)
     }

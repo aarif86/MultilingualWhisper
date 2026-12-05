@@ -19,6 +19,10 @@ final class Transcription {
     /// Decoder confidence (mean token probability, 0…1) - nil for entries saved
     /// before it existed. Optional so SwiftData migrates existing stores in place.
     var confidence: Float?
+    /// What the model heard, before the Custom Dictionary and cleanup ran. Shown
+    /// under "Raw" so the user can always get the untouched text back. Optional
+    /// so SwiftData migrates existing stores in place; nil for older entries.
+    var rawText: String?
 
     init(
         text: String,
@@ -27,7 +31,8 @@ final class Transcription {
         modelUsed: WhisperModelType,
         date: Date = Date(),
         audioFileName: String? = nil,
-        confidence: Float? = nil
+        confidence: Float? = nil,
+        rawText: String? = nil
     ) {
         self.id = UUID()
         self.text = text
@@ -39,6 +44,7 @@ final class Transcription {
         self.notes = nil
         self.audioFileName = audioFileName
         self.confidence = confidence
+        self.rawText = rawText
     }
 
     /// The decoder was unsure of this one - worth a second look before sending.

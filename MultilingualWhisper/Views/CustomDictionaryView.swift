@@ -46,6 +46,7 @@ struct CustomDictionaryView: View {
                 entryListSection
             }
         }
+        .listStyle(.insetGrouped)
         .searchable(text: $searchText, prompt: "Search corrections")
         .overlay {
             if !dictionaryService.entries.isEmpty, filteredEntries.isEmpty {
@@ -53,8 +54,6 @@ struct CustomDictionaryView: View {
             }
         }
         .navigationTitle("Custom Dictionary")
-        .scrollContentBackground(.hidden)
-        .background(Brand.paper)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu {

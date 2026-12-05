@@ -43,6 +43,7 @@ struct SettingsView: View {
                             Text(mode.rawValue).tag(mode)
                         }
                     }
+                    .pickerStyle(.menu)
                 }
 
                 Section {
@@ -218,8 +219,6 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
-            .scrollContentBackground(.hidden)
-            .background(Brand.paper)
             .onAppear { debugRefreshTrigger.toggle() }
             .sheet(isPresented: $showKeyboardSetup) {
                 KeyboardSetupView()

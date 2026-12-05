@@ -43,30 +43,28 @@ struct OnboardingView: View {
             .tabViewStyle(.page(indexDisplayMode: .always))
             .indexViewStyle(.page(backgroundDisplayMode: .always))
 
-            Button(page == pageCount - 1 ? "Start dictating" : "Continue") {
+            Button {
                 if page < pageCount - 1 {
                     withAnimation { page += 1 }
                 } else {
                     finish()
                 }
+            } label: {
+                Text(page == pageCount - 1 ? "Start dictating" : "Continue")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
             }
-            .font(.headline)
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            // Solid goldSolid, not the gradient or the adaptive goldDeep -
-            // this button carries real white text, and goldSolid is the one
-            // gold token that stays a fixed, dark-enough fill in both themes
-            // (verified ~4.78:1 for white text; goldGradient's lighter end
-            // and goldDeep's dark-mode brightening would each fail this).
-            .background(Brand.goldSolid, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .shadow(color: Brand.goldSolid.opacity(0.35), radius: 14, y: 8)
-            .buttonStyle(.plain)
+            // The standard large prominent button. goldSolid is the fixed gold
+            // fill that keeps white text above 4.5:1 in both themes.
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.roundedRectangle(radius: 14))
+            .tint(Brand.goldSolid)
             .padding(.horizontal, 28)
             .padding(.bottom, 24)
             .accessibilityIdentifier("onboarding.continue")
         }
-        .background(Brand.paper)
+        .background(Color(.systemGroupedBackground))
         .sheet(isPresented: $showKeyboardSetup) {
             KeyboardSetupView()
         }
@@ -205,7 +203,7 @@ struct OnboardingView: View {
             }
         }
         .padding(12)
-        .background(Brand.cardWarm, in: RoundedRectangle(cornerRadius: Constants.cornerRadius, style: .continuous))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     // MARK: - Page 3: the keyboard
@@ -251,6 +249,7 @@ struct OnboardingView: View {
                 Image(systemName: symbol)
                     .font(.system(size: 44))
                     .foregroundStyle(Brand.goldDeep)
+                    .accessibilityHidden(true)
                     .padding(.top, 8)
                 Text(title)
                     .font(.brandSerif(28))

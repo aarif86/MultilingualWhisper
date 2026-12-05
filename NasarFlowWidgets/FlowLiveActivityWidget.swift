@@ -11,34 +11,35 @@ struct FlowLiveActivity: Widget {
         ActivityConfiguration(for: FlowActivityAttributes.self) { context in
             // Lock Screen and banner.
             HStack(spacing: 12) {
-                statusIcon(context.state)
-                    .font(.title2)
+                micTile(context.state, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(context.state.isRecording ? "Listening\u{2026}" : "Flow is on")
                         .font(.headline)
-                    Text(context.state.isRecording
-                         ? "Say it, then pause - the keyboard types it in."
-                         : "Tap the mic on the Nasar Flow keyboard to dictate.")
+                    if context.state.isRecording {
+                        Text("Say it, then pause")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        HStack(spacing: 4) {
+                            Text("Ready \u{00B7} on for")
+                            Text(context.state.since, style: .timer)
+                                .monospacedDigit()
+                        }
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    }
                 }
                 Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 4) {
-                    Text(context.state.since, style: .timer)
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: 60)
-                    offButton
-                }
+                offButton
             }
-            .padding(14)
-            .activityBackgroundTint(Color.black.opacity(0.6))
+            .padding(16)
+            .activityBackgroundTint(Color.black.opacity(0.55))
             .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    HStack(spacing: 6) {
-                        statusIcon(context.state)
+                    HStack(spacing: 8) {
+                        micTile(context.state, size: 30)
                         Text(context.state.isRecording ? "Listening" : "Flow on")
                             .font(.headline)
                     }
@@ -73,20 +74,41 @@ struct FlowLiveActivity: Widget {
         }
     }
 
+    /// A compact mic glyph for the Dynamic Island: gold while ready, terracotta
+    /// while listening. Gold stays one fixed colour, as in the app.
     private func statusIcon(_ state: FlowActivityAttributes.ContentState) -> some View {
-        Image(systemName: state.isRecording ? "waveform" : "waveform.circle.fill")
-            .foregroundStyle(state.isRecording ? Color.red : Color.green)
+        Image(systemName: state.isRecording ? "waveform" : "mic.fill")
+            .foregroundStyle(state.isRecording ? Self.recording : Self.goldLight)
             .symbolEffect(.variableColor, isActive: state.isRecording)
     }
 
+    /// The round mic tile on the Lock Screen banner and the expanded island.
+    private func micTile(_ state: FlowActivityAttributes.ContentState, size: CGFloat) -> some View {
+        Circle()
+            .fill(state.isRecording ? Self.recording : Self.gold)
+            .frame(width: size, height: size)
+            .overlay(
+                Image(systemName: state.isRecording ? "waveform" : "mic.fill")
+                    .font(.system(size: size * 0.45, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .symbolEffect(.variableColor, isActive: state.isRecording)
+            )
+            .accessibilityHidden(true)
+    }
+
+    private static let gold = Color(red: 0x8E / 255, green: 0x6E / 255, blue: 0x1A / 255)
+    private static let goldLight = Color(red: 0xE0 / 255, green: 0xB5 / 255, blue: 0x65 / 255)
+    private static let recording = Color(red: 0xC6 / 255, green: 0x5A / 255, blue: 0x48 / 255)
+
     private var offButton: some View {
         Button(intent: StopFlowLiveActivityIntent()) {
-            Label("Off", systemImage: "power")
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+            Text("Off")
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 7)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(.red)
+        .buttonStyle(.plain)
+        .background(Color.white.opacity(0.16), in: Capsule())
+        .foregroundStyle(.white)
     }
 }

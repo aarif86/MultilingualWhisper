@@ -9,26 +9,29 @@ final class OnboardingUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testFirstLaunchWalksThreeScreensThenLandsOnHome() throws {
+    func testFirstLaunchWalksFourScreensThenLandsOnHome() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--reset-onboarding"]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Welcome to Nasar Flow"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Say it how you say it."].waitForExistence(timeout: 10))
         let next = app.buttons["onboarding.continue"]
         XCTAssertTrue(next.exists)
 
         next.tap()
-        XCTAssertTrue(app.staticTexts["Pick your starting model"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Choose your languages"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["onboarding.download.singlish"].exists)
 
         next.tap()
-        XCTAssertTrue(app.staticTexts["Dictate in every app"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Add the keyboard"].waitForExistence(timeout: 5))
+        // "Open Settings" would leave the app, so use the secondary button.
+        app.buttons["onboarding.done"].tap()
+        XCTAssertTrue(app.staticTexts["Why Full Access?"].waitForExistence(timeout: 5))
         XCTAssertEqual(next.label, "Start dictating")
 
         next.tap()
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Welcome to Nasar Flow"].exists)
+        XCTAssertFalse(app.staticTexts["Say it how you say it."].exists)
     }
 
     func testSkipGoesStraightToHomeAndStaysDismissedOnRelaunch() throws {
@@ -44,6 +47,6 @@ final class OnboardingUITests: XCTestCase {
         app.launchArguments = []
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.staticTexts["Welcome to Nasar Flow"].exists)
+        XCTAssertFalse(app.staticTexts["Say it how you say it."].exists)
     }
 }

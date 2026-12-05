@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct KeyboardView: View {
     // SwiftUI's own open-URL mechanism, not a UIKit call - see the comment on
@@ -61,55 +62,212 @@ struct KeyboardView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            if layer != .voice {
-                typingLayer
-            } else if !hasFullAccess {
+            if layer == .voice && !hasFullAccess {
                 fullAccessNeeded
             } else {
-                // A finished dictation is inserted the instant it's ready
-                // (see KeyboardViewController.autoInsertPendingResult) - this
-                // row is the confirmation of what just got typed, and the
-                // one-tap fix if it heard you wrong.
-                if let unrecognizedCommand {
-                    unrecognizedRow(unrecognizedCommand)
-                } else if let commandNotice {
-                    noticeRow(commandNotice)
-                } else if let suggestedCorrection {
-                    learnRow(suggestedCorrection)
-                } else if let lastInsertedText {
-                    undoInsertRow(lastInsertedText)
-                } else if let undoneText {
-                    redoRow(undoneText)
-                }
-                HStack {
-                    if case .inactive = flowState {} else {
-                        stylePill
+                switch flowState {
+                case .listening(let elapsed):
+                    listeningPanel(elapsed: elapsed)
+                default:
+                    // A finished dictation is inserted the instant it's ready
+                    // (see KeyboardViewController.autoInsertPendingResult) - this
+                    // row is the confirmation of what just got typed, and the
+                    // one-tap fix if it heard you wrong.
+                    if let unrecognizedCommand {
+                        unrecognizedRow(unrecognizedCommand)
+                    } else if let commandNotice {
+                        noticeRow(commandNotice)
+                    } else if let suggestedCorrection {
+                        learnRow(suggestedCorrection)
+                    } else if let lastInsertedText {
+                        undoInsertRow(lastInsertedText)
+                    } else if let undoneText {
+                        redoRow(undoneText)
                     }
-                    Spacer(minLength: 0)
-                    lettersToggle
+                    flowStrip
+                    typingLayer
                 }
-                flowControl
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 6)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    @ViewBuilder
-    private var flowControl: some View {
+    // MARK: - Look (kept in step with the app: one gold accent, terracotta only for recording)
+
+    private enum Look {
+        static let gold = Color(red: 0x8E / 255, green: 0x6E / 255, blue: 0x1A / 255)
+        static let recording = Color(red: 0xA2 / 255, green: 0x3B / 255, blue: 0x2E / 255)
+        /// Letter keys: white in light mode, the system's grey in dark mode.
+        static let key = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.42, green: 0.42, blue: 0.44, alpha: 1) : .white })
+        /// Function keys (shift, delete, 123, return).
+        static let functionKey = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.27, green: 0.27, blue: 0.29, alpha: 1) : UIColor(red: 0.68, green: 0.70, blue: 0.74, alpha: 1) })
+    }
+
+    // MARK: - Flow strip (state, and the style pill)
+
+    private var stripText: String {
         switch flowState {
-        case .inactive:
-            startFlowButton
+        case .inactive: return recentlyTimedOut ? "Flow turned itself off" : "Flow is off"
         case .readyToListen:
-            listenButton
-        case .listening(let elapsed):
-            listeningButton(elapsed: elapsed)
-        case .transcribing:
-            transcribingView
-        case .failed:
-            failedButton
+            if let minutes = minutesUntilIdleTimeout { return "Flow on \u{00B7} off in \(minutes) min" }
+            return "Flow on \u{00B7} ready"
+        case .listening: return "Listening"
+        case .transcribing: return "Transcribing\u{2026}"
+        case .failed: return "Couldn't transcribe that"
         }
+    }
+
+    private var stripDotColor: Color {
+        switch flowState {
+        case .inactive: return .secondary
+        case .readyToListen, .transcribing: return Look.gold
+        case .listening: return Look.recording
+        case .failed: return .orange
+        }
+    }
+
+    private var flowStrip: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(stripDotColor)
+                .frame(width: 8, height: 8)
+                .accessibilityHidden(true)
+            Text(stripText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            if case .inactive = flowState, !hasFullAccess {
+                Button {
+                    onToggleLetters()
+                } label: {
+                    Text("Allow Full Access")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .background(Look.gold, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            } else if case .inactive = flowState {
+                Button {
+                    DebugLogger.shared.log("Start Flow tapped, opening \(DictationHandoff.startFlowURL) via SwiftUI openURL", category: "keyboard")
+                    openURL(DictationHandoff.startFlowURL)
+                } label: {
+                    Text("Start Flow")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .background(Look.gold, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            } else {
+                stylePill
+            }
+        }
+        .padding(.horizontal, 8)
+        .frame(minHeight: 26)
+    }
+
+    // MARK: - Listening: a waveform and one large Stop
+
+    private func listeningPanel(elapsed: TimeInterval) -> some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 10) {
+                waveform
+                Text(FlowSessionState.utteranceIsCommand ? "Command" : "Listening")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Look.recording)
+            }
+            .padding(.top, 10)
+
+            Text(FlowSessionState.utteranceIsCommand
+                 ? "Say a command, then tap Stop. \(Int(elapsed))s"
+                 : "Say it, then pause and it types itself. \(Int(elapsed))s")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+
+            Button {
+                onStopListening()
+            } label: {
+                Label("Stop", systemImage: "stop.fill")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 54)
+                    .background(Look.recording, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 8)
+            .accessibilityLabel("Stop listening")
+
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// A gentle moving bar meter. It shows that the mic is live; it is not a
+    /// measured level.
+    private var waveform: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            HStack(spacing: 3) {
+                ForEach(0..<14, id: \.self) { index in
+                    let phase = sin(t * 5 + Double(index) * 0.8)
+                    Capsule()
+                        .fill(Look.recording)
+                        .frame(width: 3, height: 8 + 18 * CGFloat(abs(phase)))
+                }
+            }
+            .frame(height: 28)
+        }
+        .accessibilityHidden(true)
+    }
+
+    // MARK: - The mic key
+
+    private var micKeyLabel: String {
+        switch flowState {
+        case .inactive: return "Start Flow"
+        case .readyToListen, .failed: return "Dictate"
+        case .listening: return "Stop"
+        case .transcribing: return "Transcribing"
+        }
+    }
+
+    private var micKey: some View {
+        Button {
+            switch flowState {
+            case .inactive:
+                openURL(DictationHandoff.startFlowURL)
+            case .readyToListen, .failed:
+                onStartListening()
+            case .listening:
+                onStopListening()
+            case .transcribing:
+                break
+            }
+        } label: {
+            Image(systemName: "mic.fill")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 42)
+                .background(Look.gold, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        // Long-press = command mode. Kept on the same control so the boundary
+        // between "dictate" and "command" is the gesture itself, never a guess
+        // about the words (see VoiceCommand).
+        .highPriorityGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+            if case .readyToListen = flowState { onStartCommand() }
+        })
+        .accessibilityLabel(micKeyLabel)
+        .accessibilityHint("Hold for a voice command")
     }
 
     /// "Pick the style before you speak" (Cleft) - one tap cycles Auto / Chat /
@@ -126,7 +284,7 @@ struct KeyboardView: View {
             .font(.caption)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .background(.thinMaterial, in: Capsule())
+            .background(Look.functionKey.opacity(0.35), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Style: \(style == .auto ? "Auto, \(resolvedStyle.displayName)" : style.displayName)")
@@ -172,13 +330,13 @@ struct KeyboardView: View {
                     .frame(width: 46)
                 key(",", insert: ",")
                     .frame(width: 34)
-                specialKey(text: "space", label: "Space") { onKey(" ") }
+                specialKey(text: "space", label: "Space", isFunction: false) { onKey(" ") }
                 key(".", insert: ".")
                     .frame(width: 34)
                 specialKey(systemImage: "return", label: "Return", action: onReturn)
                     .frame(width: 46)
-                specialKey(systemImage: "mic.fill", label: "Back to dictation", action: onToggleLetters)
-                    .frame(width: 42)
+                micKey
+                    .frame(width: 52)
             }
         }
     }
@@ -196,15 +354,16 @@ struct KeyboardView: View {
             onKey(insert)
         } label: {
             Text(title)
-                .font(.system(size: 20))
+                .font(.system(size: 21))
                 .frame(maxWidth: .infinity)
-                .frame(height: 38)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+                .frame(height: 42)
+                .background(Look.key, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .shadow(color: .black.opacity(0.25), radius: 0, y: 1)
         }
         .buttonStyle(.plain)
     }
 
-    private func specialKey(text: String? = nil, systemImage: String? = nil, label: String, action: @escaping () -> Void) -> some View {
+    private func specialKey(text: String? = nil, systemImage: String? = nil, label: String, isFunction: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Group {
                 if let systemImage {
@@ -215,8 +374,9 @@ struct KeyboardView: View {
             }
             .font(.system(size: 15))
             .frame(maxWidth: .infinity)
-            .frame(height: 38)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 6))
+            .frame(height: 42)
+            .background(isFunction ? Look.functionKey : Look.key, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .shadow(color: .black.opacity(0.25), radius: 0, y: 1)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

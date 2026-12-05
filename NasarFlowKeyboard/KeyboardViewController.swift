@@ -49,7 +49,7 @@ final class KeyboardViewController: UIInputViewController {
     private var flowPhase: FlowPhase = .idle
     /// Voice controls, or the compact letter / symbol layer for fixing a word
     /// without switching keyboards (see KeyboardTyping).
-    private var layer: KeyboardTyping.Layer = .voice
+    private var layer: KeyboardTyping.Layer = .letters
     /// One-shot shift for the letter layer; cleared by the next key.
     private var shiftOn = false
     /// What the undo row just removed, offered back once - the "no, it was right"

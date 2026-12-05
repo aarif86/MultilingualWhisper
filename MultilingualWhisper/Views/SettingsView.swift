@@ -37,51 +37,164 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Language Settings") {
-                    Picker("Language Mode", selection: $viewModel.languageMode) {
+                Section {
+                    Picker(selection: $viewModel.flowIdleMinutes) {
+                        Text("5 min").tag(5)
+                        Text("10 min").tag(10)
+                        Text("30 min").tag(30)
+                        Text("1 hour").tag(60)
+                    } label: {
+                        Label { Text("Turn Flow off after") } icon: { tile("bolt.fill", Brand.goldSolid) }
+                    }
+                    Toggle(isOn: $viewModel.showLiveActivity) {
+                        Label { Text("Show on Lock Screen") } icon: { tile("lock.fill", Color(hex: 0x5F6B7A)) }
+                    }
+                    .tint(Brand.goldSolid)
+                } footer: {
+                    Text("While Flow is on, the Lock Screen and Dynamic Island show it with an Off button.")
+                }
+
+                Section {
+                    Picker("Language", selection: $viewModel.languageMode) {
                         ForEach(LanguageMode.allCases) { mode in
                             Text(mode.rawValue).tag(mode)
                         }
                     }
-                    .pickerStyle(.menu)
+                    ForEach(WhisperModelType.allCases) { model in
+                        modelRow(model)
+                    }
+                } header: {
+                    Text("Languages")
+                } footer: {
+                    Text("Models are downloaded once and work fully offline afterwards.")
                 }
 
                 Section {
+                    Picker("Cleanup", selection: $viewModel.cleanupLevel) {
+                        ForEach(CleanupLevel.allCases) { level in
+                            Text(level.rawValue).tag(level)
+                        }
+                    }
+                    Toggle("Auto-punctuation", isOn: $viewModel.autoPunctuation)
+                        .tint(Brand.goldSolid)
+                } header: {
+                    Text("Output")
+                } footer: {
+                    Text("\(viewModel.cleanupLevel.detail) The raw transcript is always one tap away under Raw.")
+                }
+
+                Section("Keyboard") {
                     Button {
                         showKeyboardSetup = true
                     } label: {
-                        Label("Set Up Keyboard", systemImage: "keyboard")
+                        navRow("Set up the Nasar Flow keyboard")
                     }
                     Button {
                         showShortcutsGuide = true
                     } label: {
-                        Label("Action Button, Back Tap & Siri", systemImage: "button.horizontal.top.press")
+                        navRow("Action Button, Back Tap and Siri")
                     }
-                    Button {
-                        hasCompletedOnboarding = false
-                    } label: {
-                        Label("Show the Welcome Screens Again", systemImage: "sparkles")
-                    }
-                } footer: {
-                    Text("Dictate into any app - Messages, Notes, anywhere you type - using the Nasar Flow keyboard, without switching apps yourself. Or start dictating from a physical button or Siri.")
                 }
 
                 Section {
-                    ForEach(WhisperModelType.allCases) { model in
-                        ModelStatusRow(
-                            model: model,
-                            state: viewModel.state(for: model),
-                            approxSize: viewModel.approxSizeDescription(for: model),
-                            primaryAction: { viewModel.primaryAction(for: model) },
-                            deleteAction: { viewModel.delete(model) }
-                        )
+                    NavigationLink("Advanced") {
+                        advancedForm
                     }
-                } header: {
-                    Text("Model Management")
+                    Button("Show the welcome screens again") {
+                        hasCompletedOnboarding = false
+                    }
                 } footer: {
-                    Text("Models are downloaded once and used fully offline afterwards.")
+                    Text("Audio and text never leave this iPhone. No account. Works in airplane mode.")
                 }
 
+                Section("About") {
+                    LabeledContent("Version", value: Constants.appVersion)
+                    Link("Privacy Policy", destination: Constants.privacyPolicyURL)
+                    Link("Support", destination: Constants.supportURL)
+                }
+            }
+            .navigationTitle("Settings")
+            .onAppear { debugRefreshTrigger.toggle() }
+            .sheet(isPresented: $showKeyboardSetup) {
+                KeyboardSetupView()
+            }
+            .sheet(isPresented: $showShortcutsGuide) {
+                ShortcutsGuideView()
+            }
+            .confirmationDialog(
+                "Delete all transcriptions? This can't be undone.",
+                isPresented: $showClearAllConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Delete All", role: .destructive) {
+                    transcriptions.forEach(modelContext.delete)
+                    try? modelContext.save()
+                }
+                Button("Cancel", role: .cancel) {}
+            }
+        }
+    }
+
+    // MARK: - Pieces
+
+    private func tile(_ symbol: String, _ color: Color) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 28, height: 28)
+            .background(color, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
+    /// A tappable row that reads like a system navigation row.
+    private func navRow(_ title: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(.primary)
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// One language model: its name, and either "Downloaded" or a quiet "Get".
+    @ViewBuilder
+    private func modelRow(_ model: WhisperModelType) -> some View {
+        let state = viewModel.state(for: model)
+        HStack {
+            Text(model.displayName.replacingOccurrences(of: " Model", with: ""))
+            Spacer()
+            switch state {
+            case .downloaded:
+                Text("Downloaded").foregroundStyle(.secondary)
+            case .downloading(let progress):
+                ProgressView(value: progress).frame(width: 70)
+                Button("Pause") { viewModel.primaryAction(for: model) }
+                    .buttonStyle(.borderless)
+            case .paused(let progress):
+                Text("Paused \(Int(progress * 100))%").foregroundStyle(.secondary)
+                Button("Resume") { viewModel.primaryAction(for: model) }
+                    .buttonStyle(.borderless)
+            case .verifying:
+                ProgressView()
+            case .notDownloaded, .failed:
+                Button("Get \u{00B7} \(viewModel.approxSizeDescription(for: model))") { viewModel.primaryAction(for: model) }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(Brand.goldDeep)
+            }
+        }
+        .swipeActions {
+            if state == .downloaded {
+                Button("Delete", role: .destructive) { viewModel.delete(model) }
+            }
+        }
+    }
+
+    /// Everything that used to fill the main Settings list: recording tuning,
+    /// data, debug and latency tools. Kept whole, one tap further away.
+    private var advancedForm: some View {
+        Form {
                 Section {
                     Toggle("Auto-stop when silent", isOn: $viewModel.autoStopOnSilence)
 
@@ -209,34 +322,8 @@ struct SettingsView: View {
                     Text("Off by default. When on, keeps your last few recordings as audio files on-device (never uploaded) so a transcription problem can be checked against what you actually said, not just described. Turn this off again once you're done debugging.")
                 }
 
-                Section("About") {
-                    LabeledContent("Version", value: Constants.appVersion)
-                    Text("Built for Singapore's multilingual community.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    Link("Privacy Policy", destination: Constants.privacyPolicyURL)
-                    Link("Support", destination: Constants.supportURL)
-                }
-            }
-            .navigationTitle("Settings")
-            .onAppear { debugRefreshTrigger.toggle() }
-            .sheet(isPresented: $showKeyboardSetup) {
-                KeyboardSetupView()
-            }
-            .sheet(isPresented: $showShortcutsGuide) {
-                ShortcutsGuideView()
-            }
-            .confirmationDialog(
-                "Delete all transcriptions? This can't be undone.",
-                isPresented: $showClearAllConfirmation,
-                titleVisibility: .visible
-            ) {
-                Button("Delete All", role: .destructive) {
-                    transcriptions.forEach(modelContext.delete)
-                    try? modelContext.save()
-                }
-                Button("Cancel", role: .cancel) {}
-            }
         }
+        .navigationTitle("Advanced")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

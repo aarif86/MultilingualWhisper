@@ -1,9 +1,9 @@
 import AVFoundation
 import SwiftUI
 
-/// Three screens on first launch, and nothing the app cannot explain honestly:
-/// the microphone and why it is safe, one model download named by what it is for,
-/// and the keyboard with the "why Full Access" line. Modelled on the parts of
+/// Four screens on first launch, following the Native Redesign mockup: a welcome
+/// with the privacy promise, the language models (and the microphone), the four
+/// keyboard steps, and why Full Access is asked for. Modelled on the parts of
 /// Wispr / Willow / Dragon onboarding the playbook keeps (§3.1, §3.9): explain
 /// every permission in one line, warn against dictating secrets (Monologue), and
 /// tell new users the first few dictations are an adaptation phase (Dragon).
@@ -20,9 +20,8 @@ struct OnboardingView: View {
 
     @State private var page = 0
     @State private var microphoneStatus = AVAudioApplication.shared.recordPermission
-    @State private var showKeyboardSetup = false
 
-    private let pageCount = 3
+    private let pageCount = 4
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,43 +29,80 @@ struct OnboardingView: View {
                 Spacer()
                 Button("Skip") { finish() }
                     .font(.subheadline)
-                    .foregroundStyle(Brand.inkSoft)
+                    .foregroundStyle(.secondary)
                     .padding()
                     .accessibilityIdentifier("onboarding.skip")
             }
 
-            TabView(selection: $page) {
-                microphonePage.tag(0)
-                modelPage.tag(1)
-                keyboardPage.tag(2)
-            }
-            .tabViewStyle(.page(indexDisplayMode: .always))
-            .indexViewStyle(.page(backgroundDisplayMode: .always))
-
-            Button {
-                if page < pageCount - 1 {
-                    withAnimation { page += 1 }
-                } else {
-                    finish()
+            Group {
+                switch page {
+                case 0: welcomePage
+                case 1: languagesPage
+                case 2: keyboardPage
+                default: fullAccessPage
                 }
-            } label: {
-                Text(page == pageCount - 1 ? "Start dictating" : "Continue")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
             }
-            // The standard large prominent button. goldSolid is the fixed gold
-            // fill that keeps white text above 4.5:1 in both themes.
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.roundedRectangle(radius: 14))
-            .tint(Brand.goldSolid)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .transition(.opacity)
+
+            VStack(spacing: 10) {
+                HStack(spacing: 7) {
+                    ForEach(0..<pageCount, id: \.self) { index in
+                        Circle()
+                            .fill(index == page ? Brand.goldSolid : Color.secondary.opacity(0.3))
+                            .frame(width: 7, height: 7)
+                    }
+                }
+                .accessibilityHidden(true)
+
+                Button {
+                    advance()
+                } label: {
+                    Text(primaryTitle)
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .tint(Brand.goldSolid)
+                .accessibilityIdentifier("onboarding.continue")
+
+                if page == 2 {
+                    Button("I've done this") { skipSettingsStep() }
+                        .font(.subheadline)
+                        .tint(Brand.goldDeep)
+                        .accessibilityIdentifier("onboarding.done")
+                }
+            }
             .padding(.horizontal, 28)
             .padding(.bottom, 24)
-            .accessibilityIdentifier("onboarding.continue")
         }
-        .background(Color(.systemGroupedBackground))
-        .sheet(isPresented: $showKeyboardSetup) {
-            KeyboardSetupView()
+        .background(Color(.systemBackground))
+    }
+
+    private var primaryTitle: String {
+        switch page {
+        case 0, 1: return "Continue"
+        case 2: return "Open Settings"
+        default: return "Start dictating"
+        }
+    }
+
+    /// For someone who already added the keyboard: move on without leaving the app.
+    private func skipSettingsStep() {
+        withAnimation(.easeInOut(duration: 0.25)) { page += 1 }
+    }
+
+    private func advance() {
+        if page == 2 {
+            // Opens this app's page in Settings, where Keyboards lives.
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        }
+        if page < pageCount - 1 {
+            withAnimation(.easeInOut(duration: 0.25)) { page += 1 }
+        } else {
+            finish()
         }
     }
 
@@ -75,103 +111,73 @@ struct OnboardingView: View {
         dismiss()
     }
 
-    // MARK: - Page 1: microphone and privacy
+    // MARK: - 1. Welcome
 
-    private var microphonePage: some View {
-        page(
-            symbol: "mic.fill",
-            title: "Welcome to Nasar Flow",
-            subtitle: "Speak Singlish, Malay and Arabic in one sentence. Nothing you say ever leaves your phone."
-        ) {
-            VStack(alignment: .leading, spacing: 14) {
-                permissionRow(
-                    symbol: "mic",
-                    title: "Microphone",
-                    detail: "Only on while you are dictating, and recognition runs entirely on this phone - no account, no server, nothing to upload."
+    private var welcomePage: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            RoundedRectangle(cornerRadius: 19, style: .continuous)
+                .fill(Brand.goldGradient)
+                .frame(width: 76, height: 76)
+                .overlay(
+                    Image(systemName: "mic.fill")
+                        .font(.system(size: 34, weight: .semibold))
+                        .foregroundStyle(.white)
                 )
-                permissionRow(
-                    symbol: "keyboard",
-                    title: "Keyboard Full Access (later)",
-                    detail: "Lets the keyboard open this app to listen. The keyboard itself cannot hear you - iOS does not allow any keyboard to."
-                )
-                permissionRow(
-                    symbol: "lock.slash",
-                    title: "One thing to avoid",
-                    detail: "Don't dictate passwords or card numbers. Transcripts are saved in History on this phone, and each one sits on your clipboard for two minutes."
-                )
+                .shadow(color: Brand.goldSolid.opacity(0.35), radius: 14, y: 8)
+                .accessibilityHidden(true)
+                .padding(.top, 12)
 
-                switch microphoneStatus {
-                case .granted:
-                    Label("Microphone allowed", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .font(.subheadline)
-                case .denied:
-                    VStack(alignment: .leading, spacing: 6) {
-                        Label("Microphone access is off", systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
-                            .font(.subheadline)
-                        Button("Open Settings") {
-                            if let url = URL(string: UIApplication.openSettingsURLString) {
-                                UIApplication.shared.open(url)
-                            }
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(Brand.goldDeep)
-                    }
-                default:
-                    Button {
-                        Task {
-                            _ = await withCheckedContinuation { continuation in
-                                AVAudioApplication.requestRecordPermission { continuation.resume(returning: $0) }
-                            }
-                            microphoneStatus = AVAudioApplication.shared.recordPermission
-                        }
-                    } label: {
-                        Label("Allow the microphone", systemImage: "mic.badge.plus")
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(Brand.goldDeep)
-                    .accessibilityIdentifier("onboarding.allowMicrophone")
-                }
-            }
+            Text("Say it how you say it.")
+                .font(.brandSerif(38))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text("Dictation that understands Singlish, Malay and Arabic, and leaves your lah, leh and lor alone.")
+                .font(.body)
+                .foregroundStyle(.secondary)
+
+            assurance("Everything runs on this iPhone. Your voice is never sent anywhere.")
+                .padding(.top, 4)
+
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 28)
     }
 
-    // MARK: - Page 2: one model, named by what it is for
+    // MARK: - 2. Languages (and the microphone)
 
-    private var modelPage: some View {
-        page(
-            symbol: "arrow.down.circle",
-            title: "Pick your starting model",
-            subtitle: "One download, then it works with no signal at all. You can add the others any time in Settings."
-        ) {
-            VStack(spacing: 10) {
-                modelChoice(.singlish, name: "Singapore", detail: "Singlish, English and mixed-in Malay - the broadest net, and the default for Auto-Detect.")
-                modelChoice(.malay, name: "Malaysia", detail: "Everyday Bahasa, including Manglish. Auto-Detect switches to it when a whole dictation is Malay.")
-                modelChoice(.arabic, name: "Arabic", detail: "Colloquial Arabic, not just Modern Standard. Picked automatically when you speak Arabic.")
+    private var languagesPage: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            heading("Choose your languages", "One download, then it works with no signal at all. Add the others any time in Settings.")
 
-                Text("The first few dictations are an adaptation phase for both of you - speak the way you would to a friend, and teach the Custom Dictionary any name it keeps getting wrong.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 6)
+            VStack(spacing: 0) {
+                modelChoice(.singlish, name: "Singapore", detail: "Singlish, English and mixed-in Malay")
+                Divider().padding(.leading, 16)
+                modelChoice(.malay, name: "Malaysia", detail: "Everyday Bahasa, including Manglish")
+                Divider().padding(.leading, 16)
+                modelChoice(.arabic, name: "Arabic", detail: "Colloquial Arabic, not just Modern Standard")
             }
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            microphoneRow
+                .padding(.top, 6)
+
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 28)
     }
 
     private func modelChoice(_ model: WhisperModelType, name: String, detail: String) -> some View {
         let state = modelDownloadService.states[model] ?? .notDownloaded
-        return HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(name).font(.headline)
+                    Text(name).font(.body.weight(.medium))
                     Text(ByteCountFormatter.string(fromByteCount: model.approxSizeBytes, countStyle: .file))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(detail).font(.footnote).foregroundStyle(.secondary)
                 if case .downloading(let progress) = state {
                     ProgressView(value: progress)
                 } else if case .failed(let message) = state {
@@ -202,82 +208,141 @@ struct OnboardingView: View {
                     .accessibilityIdentifier("onboarding.download.\(model.rawValue)")
             }
         }
-        .padding(12)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 
-    // MARK: - Page 3: the keyboard
-
-    private var keyboardPage: some View {
-        page(
-            symbol: "keyboard",
-            title: "Dictate in every app",
-            subtitle: "Add the Nasar Flow keyboard once and the mic is on every keyboard - Messages, WhatsApp, Notes, Mail."
-        ) {
-            VStack(alignment: .leading, spacing: 14) {
-                permissionRow(
-                    symbol: "1.circle",
-                    title: "Settings > General > Keyboard > Keyboards",
-                    detail: "Add New Keyboard, pick Nasar Flow, then tap it again and turn on Allow Full Access."
-                )
-                permissionRow(
-                    symbol: "questionmark.circle",
-                    title: "Why Full Access?",
-                    detail: "Only so the keyboard can hand off to this app, which does the listening. The keyboard never sees your audio and never sends anything anywhere."
-                )
-                permissionRow(
-                    symbol: "hand.tap",
-                    title: "Then, in any app",
-                    detail: "Hold the globe key, pick Nasar Flow, tap Start Flow once. After that, tap the mic to speak and long-press it for commands like \u{201C}new line\u{201D} or \u{201C}delete that\u{201D}."
-                )
-                Button {
-                    showKeyboardSetup = true
-                } label: {
-                    Label("Show me the steps", systemImage: "list.number")
+    @ViewBuilder
+    private var microphoneRow: some View {
+        switch microphoneStatus {
+        case .granted:
+            Label("Microphone allowed", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+                .font(.subheadline)
+        case .denied:
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Microphone access is off", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+                    .font(.subheadline)
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
                 }
                 .buttonStyle(.bordered)
                 .tint(Brand.goldDeep)
             }
-        }
-    }
-
-    // MARK: - Building blocks
-
-    private func page<Content: View>(symbol: String, title: String, subtitle: String, @ViewBuilder content: () -> Content) -> some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                Image(systemName: symbol)
-                    .font(.system(size: 44))
-                    .foregroundStyle(Brand.goldDeep)
-                    .accessibilityHidden(true)
-                    .padding(.top, 8)
-                Text(title)
-                    .font(.brandSerif(28))
-                    .foregroundStyle(Brand.ink)
-                    .multilineTextAlignment(.center)
-                Text(subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(Brand.inkSoft)
-                    .multilineTextAlignment(.center)
-                content()
-                    .padding(.top, 4)
+        default:
+            Button {
+                Task {
+                    _ = await withCheckedContinuation { continuation in
+                        AVAudioApplication.requestRecordPermission { continuation.resume(returning: $0) }
+                    }
+                    microphoneStatus = AVAudioApplication.shared.recordPermission
+                }
+            } label: {
+                Label("Allow the microphone", systemImage: "mic.badge.plus")
             }
-            .padding(.horizontal, 28)
-            .padding(.bottom, 40)
+            .buttonStyle(.bordered)
+            .tint(Brand.goldDeep)
+            .accessibilityIdentifier("onboarding.allowMicrophone")
         }
     }
 
-    private func permissionRow(symbol: String, title: String, detail: String) -> some View {
+    // MARK: - 3. Add the keyboard
+
+    private var keyboardPage: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            heading("Add the keyboard", "Four taps in Settings.")
+
+            VStack(alignment: .leading, spacing: 4) {
+                step(1, "Open **Settings**", "Tap the button below. It opens this app's page.")
+                step(2, "**Keyboards**", "Then Add New Keyboard.")
+                step(3, "Choose **Nasar Flow**", nil)
+                step(4, "Tap it again, turn on **Allow Full Access**", "The next screen explains why.")
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 28)
+    }
+
+    private func step(_ number: Int, _ title: LocalizedStringKey, _ detail: String?) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol)
-                .font(.title3)
-                .foregroundStyle(.tint)
-                .frame(width: 28)
+            Text("\(number)")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 24, height: 24)
+                .background(Brand.goldSolid, in: Circle())
+                .padding(.top, 1)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline.weight(.semibold))
-                Text(detail).font(.caption).foregroundStyle(.secondary)
+                Text(title).font(.body)
+                if let detail {
+                    Text(detail).font(.footnote).foregroundStyle(.secondary)
+                }
             }
         }
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: - 4. Why Full Access
+
+    private var fullAccessPage: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            heading("Why Full Access?", "iOS only lets a keyboard talk to its app when Full Access is on. That is the only reason we ask.")
+
+            VStack(spacing: 0) {
+                switchRow("Nasar Flow")
+                Divider().padding(.leading, 16)
+                switchRow("Allow Full Access")
+            }
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("In Settings you will see Nasar Flow and Allow Full Access, both switched on")
+
+            assurance("No network use. No account. Audio and text stay on this iPhone, and Raw output is always kept.")
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 28)
+    }
+
+    private func switchRow(_ title: String) -> some View {
+        Toggle(title, isOn: .constant(true))
+            .tint(Brand.goldSolid)
+            .allowsHitTesting(false)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+    }
+
+    // MARK: - Pieces
+
+    private func heading(_ title: String, _ subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 28, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+            Text(subtitle)
+                .font(.body)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.top, 8)
+    }
+
+    private func assurance(_ text: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "lock.fill")
+                .foregroundStyle(Brand.goldDeep)
+                .padding(.top, 2)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.subheadline)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Brand.goldDeep.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 

@@ -16,6 +16,8 @@
 		<string>Nasar Flow Keyboard</string>
 		<key>com.multilingualwhisper.app.widgets</key>
 		<string>Nasar Flow Widgets</string>
+		<key>com.multilingualwhisper.app.watchkitapp</key>
+		<string>Nasar Flow Watch</string>
 	</dict>
 	<key>uploadSymbols</key>
 	<true/>

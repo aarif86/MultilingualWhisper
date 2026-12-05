@@ -47,7 +47,10 @@ So the Watch is a remote microphone and screen.
 - CI: `watch.yml` builds the Watch scheme for the Watch Simulator; `ci.yml`
   covers `WatchBridge` and the unit tests.
 
-## NOT done on purpose (needs the owner)
+## Release embedding (App ID and profile now exist; unverified on a signed archive)
+`project.yml` embeds the Watch target, `release.yml` installs the profile from `APPLE_WATCH_PROVISIONING_PROFILE_BASE64`, `exportOptions.plist` maps it. The first signed release run is the proof.
+
+## Previously not done (needed the owner)
 - **Embedding in the iPhone app / release.** Needs a new App ID
   `com.multilingualwhisper.app.watchkitapp` with a provisioning profile named
   "Nasar Flow Watch", a new secret and `release.yml` step, and

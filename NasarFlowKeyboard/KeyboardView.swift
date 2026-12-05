@@ -98,6 +98,11 @@ struct KeyboardView: View {
 
     private enum Look {
         static let gold = Color(red: 0x8E / 255, green: 0x6E / 255, blue: 0x1A / 255)
+        /// Gloss for the mic key: same mid stop as `gold`, so the white glyph keeps its contrast.
+        static let goldGloss = RadialGradient(
+            colors: [Color(red: 0xC7 / 255, green: 0x9C / 255, blue: 0x3A / 255), gold,
+                     Color(red: 0x6F / 255, green: 0x54 / 255, blue: 0x12 / 255)],
+            center: UnitPoint(x: 0.3, y: 0.2), startRadius: 0, endRadius: 60)
         static let recording = Color(red: 0xA2 / 255, green: 0x3B / 255, blue: 0x2E / 255)
         /// Letter keys: white in light mode, the system's grey in dark mode.
         static let key = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.42, green: 0.42, blue: 0.44, alpha: 1) : .white })
@@ -257,7 +262,8 @@ struct KeyboardView: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .frame(height: 42)
-                .background(Look.gold, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(Look.goldGloss, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .shadow(color: Look.gold.opacity(0.5), radius: 5, y: 3)
         }
         .buttonStyle(.plain)
         // Long-press = command mode. Kept on the same control so the boundary

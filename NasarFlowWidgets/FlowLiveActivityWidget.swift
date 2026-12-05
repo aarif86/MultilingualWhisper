@@ -85,8 +85,9 @@ struct FlowLiveActivity: Widget {
     /// The round mic tile on the Lock Screen banner and the expanded island.
     private func micTile(_ state: FlowActivityAttributes.ContentState, size: CGFloat) -> some View {
         Circle()
-            .fill(state.isRecording ? Self.recording : Self.gold)
+            .fill(state.isRecording ? Self.recordingGloss : Self.goldGloss)
             .frame(width: size, height: size)
+            .shadow(color: (state.isRecording ? Self.recording : Self.gold).opacity(0.5), radius: size * 0.2, y: size * 0.1)
             .overlay(
                 Image(systemName: state.isRecording ? "waveform" : "mic.fill")
                     .font(.system(size: size * 0.45, weight: .semibold))
@@ -97,6 +98,15 @@ struct FlowLiveActivity: Widget {
     }
 
     private static let gold = Color(red: 0x8E / 255, green: 0x6E / 255, blue: 0x1A / 255)
+    /// Same mid stops as `gold` / `recording`, with a highlight at the top left.
+    private static let goldGloss = RadialGradient(
+        colors: [Color(red: 0xC7 / 255, green: 0x9C / 255, blue: 0x3A / 255), gold,
+                 Color(red: 0x6F / 255, green: 0x54 / 255, blue: 0x12 / 255)],
+        center: UnitPoint(x: 0.3, y: 0.2), startRadius: 0, endRadius: 40)
+    private static let recordingGloss = RadialGradient(
+        colors: [Color(red: 0xD4 / 255, green: 0x70 / 255, blue: 0x5D / 255), recording,
+                 Color(red: 0x7E / 255, green: 0x2E / 255, blue: 0x23 / 255)],
+        center: UnitPoint(x: 0.3, y: 0.2), startRadius: 0, endRadius: 40)
     private static let goldLight = Color(red: 0xE0 / 255, green: 0xB5 / 255, blue: 0x65 / 255)
     private static let recording = Color(red: 0xC6 / 255, green: 0x5A / 255, blue: 0x48 / 255)
 

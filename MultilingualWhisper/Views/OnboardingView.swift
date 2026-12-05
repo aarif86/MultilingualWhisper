@@ -34,16 +34,22 @@ struct OnboardingView: View {
                     .accessibilityIdentifier("onboarding.skip")
             }
 
-            Group {
-                switch page {
-                case 0: welcomePage
-                case 1: languagesPage
-                case 2: keyboardPage
-                default: fullAccessPage
+            // Scrolls when the text is large (Dynamic Type, accessibility sizes) so
+            // Skip and Continue stay on screen instead of being pushed off it.
+            ScrollView {
+                Group {
+                    switch page {
+                    case 0: welcomePage
+                    case 1: languagesPage
+                    case 2: keyboardPage
+                    default: fullAccessPage
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .top)
+                .transition(.opacity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .transition(.opacity)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: .infinity)
 
             VStack(spacing: 10) {
                 HStack(spacing: 7) {

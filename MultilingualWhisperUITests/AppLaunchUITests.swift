@@ -14,8 +14,8 @@ final class AppLaunchUITests: XCTestCase {
         app.launchArguments = ["--skip-onboarding"]
         app.launch()
 
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Start recording"].exists)
+        XCTAssertTrue(app.tabButton("Home").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Start recording"].existsAfterScrolling(in: app))
     }
 
     func testAllThreeTabsExist() throws {
@@ -23,8 +23,8 @@ final class AppLaunchUITests: XCTestCase {
         app.launchArguments = ["--skip-onboarding"]
         app.launch()
 
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Dictionary"].exists)
-        XCTAssertTrue(app.tabBars.buttons["Settings"].exists)
+        XCTAssertTrue(app.tabButton("Home").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tabButton("Dictionary").exists)
+        XCTAssertTrue(app.tabButton("Settings").exists)
     }
 }

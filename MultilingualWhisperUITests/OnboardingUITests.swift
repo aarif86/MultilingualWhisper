@@ -1,6 +1,6 @@
 import XCTest
 
-/// The three first-run screens: shown on a fresh install, walked with Continue,
+/// The four first-run screens: shown on a fresh install, walked with Continue,
 /// dismissed onto Home, and not shown again on the next launch. The microphone
 /// button is deliberately never tapped - that raises a system prompt the
 /// Simulator cannot answer non-interactively.
@@ -30,7 +30,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertEqual(next.label, "Start dictating")
 
         next.tap()
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabButton("Home").waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Say it how you say it."].exists)
     }
 
@@ -41,12 +41,12 @@ final class OnboardingUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["onboarding.skip"].waitForExistence(timeout: 10))
         app.buttons["onboarding.skip"].tap()
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabButton("Home").waitForExistence(timeout: 5))
 
         app.terminate()
         app.launchArguments = []
         app.launch()
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tabButton("Home").waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Say it how you say it."].exists)
     }
 }

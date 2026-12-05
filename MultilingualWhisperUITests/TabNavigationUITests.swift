@@ -10,7 +10,7 @@ final class TabNavigationUITests: XCTestCase {
         app.launchArguments = ["--skip-onboarding"]
         app.launch()
 
-        app.tabBars.buttons["Dictionary"].tap()
+        app.tabButton("Dictionary").tap()
         XCTAssertTrue(app.navigationBars["Dictionary"].waitForExistence(timeout: 5))
     }
 
@@ -19,13 +19,13 @@ final class TabNavigationUITests: XCTestCase {
         app.launchArguments = ["--skip-onboarding"]
         app.launch()
 
-        app.tabBars.buttons["Settings"].tap()
+        app.tabButton("Settings").tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         // The Form is lazy: the Keyboard section sits below the fold on a small
         // screen, so scroll until the row has been created.
         let keyboardRow = app.buttons["Set up the Nasar Flow keyboard"]
         var swipes = 0
-        while !keyboardRow.exists && swipes < 4 {
+        while !keyboardRow.exists && swipes < 12 {
             app.swipeUp()
             swipes += 1
         }
@@ -37,10 +37,10 @@ final class TabNavigationUITests: XCTestCase {
         app.launchArguments = ["--skip-onboarding"]
         app.launch()
 
-        app.tabBars.buttons["Settings"].tap()
+        app.tabButton("Settings").tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
 
-        app.tabBars.buttons["Home"].tap()
-        XCTAssertTrue(app.buttons["Start recording"].waitForExistence(timeout: 5))
+        app.tabButton("Home").tap()
+        XCTAssertTrue(app.buttons["Start recording"].existsAfterScrolling(in: app))
     }
 }

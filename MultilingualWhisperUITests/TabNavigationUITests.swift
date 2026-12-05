@@ -25,7 +25,7 @@ final class TabNavigationUITests: XCTestCase {
         // screen, so scroll until the row has been created.
         let keyboardRow = app.buttons["Set up the Nasar Flow keyboard"]
         var swipes = 0
-        while !keyboardRow.exists && swipes < 4 {
+        while !keyboardRow.exists && swipes < 12 {
             app.swipeUp()
             swipes += 1
         }

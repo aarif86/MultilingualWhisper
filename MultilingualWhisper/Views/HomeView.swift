@@ -84,15 +84,27 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                header
-
-                List {
+            // A plain inset-grouped List with a large system title: the native
+            // Apple look (Notes, Voice Memos), not a custom header. Gold is only
+            // a tint here (the switch, the one mic); terracotta means recording.
+            List {
                 Section {
-                    topContent
+                    flowRow
+                } footer: {
+                    if let error = flowSession.lastError {
+                        Text(error).foregroundStyle(.red)
+                    }
                 }
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
+
+                if !hasSeenKeyboardSetupNudge {
+                    Section { keyboardSetupNudge }
+                }
+
+                Section {
+                    recorder
+                } footer: {
+                    Text("\(historyViewModel.wordsToday(transcriptions)) words today \u{00B7} \(historyViewModel.streak(transcriptions)) day streak")
+                }
 
                 let filtered = historyViewModel.filtered(transcriptions)
                 ForEach(historyViewModel.grouped(filtered), id: \.label) { section in
@@ -109,19 +121,19 @@ struct HomeView: View {
                         systemImage: "waveform",
                         description: Text("Recordings you transcribe will show up here.")
                     )
-                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                 } else if filtered.isEmpty {
                     ContentUnavailableView.search(text: historyViewModel.searchText)
-                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
                 }
             }
+            .listStyle(.insetGrouped)
             .searchable(text: $historyViewModel.searchText, prompt: "Search transcriptions")
-            .scrollContentBackground(.hidden)
-            .background(Brand.paper)
-            }
-            .background(Brand.paper)
             .navigationTitle(Constants.appName)
-            .toolbar(.hidden, for: .navigationBar)
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { toolbarMenu }
+            }
             .alert("Something went wrong", isPresented: errorBinding, presenting: errorMessage) { _ in
                 if viewModel.microphonePermissionDenied {
                     Button("Open Settings") {
@@ -157,88 +169,77 @@ struct HomeView: View {
         }
     }
 
-    // A fully custom header, not the system navigation bar - see how Willow
-    // and Wispr Flow do this: their wordmark/toggle row is drawn as normal
-    // content, not native toolbar chrome, which is what let the earlier
-    // toolbar-based Toggle get clipped by iOS's own trailing-item grouping.
-    // Fixed above the List (not scrolling with it) so Flow stays reachable
-    // without scrolling, matching both reference apps.
-    private var header: some View {
-        HStack(spacing: 14) {
-            toolbarMenu
-                .font(.title3)
-                .foregroundStyle(Brand.inkSoft)
+    // MARK: - Flow switch
 
-            Spacer()
-
-            Text(Constants.appName)
-                .font(.brandSerif(20))
-                .foregroundStyle(Brand.ink)
-
-            Spacer()
-
-            Toggle("Flow", isOn: flowToggleBinding)
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .tint(Brand.goldSolid)
+    private var flowRow: some View {
+        Toggle(isOn: flowToggleBinding) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Flow")
+                Text(flowStatusText)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 12)
-        .padding(.bottom, 12)
+        .tint(Brand.goldSolid)
     }
 
-    // MARK: - Top section (record controls + Flow status)
+    private var flowStatusText: String {
+        if flowSession.isRecording { return "Listening\u{2026}" }
+        if flowSession.isActive { return "On. Dictate from the keyboard in any app." }
+        return "Off. Turn on to dictate from the keyboard."
+    }
 
-    @ViewBuilder
-    private var topContent: some View {
-        VStack(spacing: Constants.standardPadding) {
-            if !hasSeenKeyboardSetupNudge {
-                keyboardSetupNudge
+    // MARK: - Recorder (one mic button, transcript, copy/share/clear)
+
+    private var recorder: some View {
+        VStack(spacing: 16) {
+            Text(viewModel.transcript.isEmpty ? "Tap the microphone and start speaking." : viewModel.transcript)
+                .font(.body)
+                .foregroundStyle(viewModel.transcript.isEmpty ? .secondary : .primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .lineLimit(10)
+                .textSelection(.enabled)
+
+            if let tag = viewModel.lastLanguageTag, !viewModel.transcript.isEmpty {
+                HStack {
+                    LanguageBadge(language: tag, components: viewModel.lastLanguageComponents)
+                    Text("\(viewModel.wordCount) words \u{00B7} \(Int(viewModel.lastDuration))s")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                }
             }
-
-            statsChip
-
-            if flowSession.isRecording {
-                Label("Flow is listening\u{2026}", systemImage: "waveform")
-                    .font(.caption)
-                    .foregroundStyle(.green)
-            }
-
-            if let error = flowSession.lastError {
-                Text(error)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-            }
-
-            modeBanner
-            transcriptCard
-            actionButtons
 
             RecordButton(isRecording: viewModel.isRecording, level: viewModel.recordingLevel) {
                 viewModel.toggleRecording(modelContext: modelContext)
             }
             .frame(maxWidth: .infinity)
 
-            if viewModel.isRecording {
-                Text(elapsedLabel)
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
+            Text(statusLine)
+                .font(.footnote)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+
+            if !viewModel.transcript.isEmpty {
+                actionButtons
             }
 
             Button {
                 viewModel.cycleLanguageMode()
             } label: {
-                Label(viewModel.languageModeLabel, systemImage: "globe")
-                    .font(.footnote)
+                LabeledContent("Language", value: viewModel.languageModeLabel)
             }
-            .buttonStyle(.bordered)
-            .tint(Brand.goldDeep)
             .disabled(viewModel.isRecording || viewModel.phase == .transcribing)
-            .frame(maxWidth: .infinity)
         }
-        .padding()
+        .padding(.vertical, 8)
+    }
+
+    private var statusLine: String {
+        switch viewModel.phase {
+        case .recording: return elapsedLabel
+        case .transcribing: return "Transcribing\u{2026}"
+        case .idle, .error: return " "
+        }
     }
 
     private var keyboardSetupNudge: some View {
@@ -253,9 +254,10 @@ struct HomeView: View {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Dismiss")
             }
-            Text("Set up the Nasar Flow keyboard once, then dictate straight into Messages, Notes, or any app - no need to open Nasar Flow first.")
+            Text("Set up the Nasar Flow keyboard once, then dictate straight into Messages, Notes, or any app. No need to open Nasar Flow first.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Button("Set Up Keyboard") {
@@ -264,108 +266,29 @@ struct HomeView: View {
             .buttonStyle(.borderedProminent)
             .tint(Brand.goldSolid)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .brandCard()
-    }
-
-    private var statsChip: some View {
-        HStack(spacing: 0) {
-            statTile(value: "\(historyViewModel.wordsToday(transcriptions))", label: "words today")
-            Divider().frame(height: 28)
-            statTile(value: "\(historyViewModel.streak(transcriptions))d", label: "streak")
-        }
-        .frame(maxWidth: .infinity)
-        .brandCard(padding: 10)
-    }
-
-    private func statTile(value: String, label: String) -> some View {
-        VStack(spacing: 2) {
-            Text(value)
-                .font(.system(.title3, design: .monospaced).weight(.semibold))
-                .foregroundStyle(Brand.ink)
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(Brand.inkSoft)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var modeBanner: some View {
-        HStack {
-            Image(systemName: modeIcon)
-            Text(bannerText)
-                .font(.subheadline)
-            Spacer()
-        }
-        .foregroundStyle(.secondary)
-    }
-
-    private var bannerText: String {
-        switch viewModel.phase {
-        case .recording: return "Listening…"
-        case .transcribing: return "Transcribing…"
-        case .idle, .error: return "Model: \(viewModel.languageModeLabel)"
-        }
-    }
-
-    private var modeIcon: String {
-        switch viewModel.phase {
-        case .recording: return "waveform"
-        case .transcribing: return "gearshape.2"
-        case .idle, .error: return "globe"
-        }
-    }
-
-    private var transcriptCard: some View {
-        // No inner ScrollView here (the pre-Home version of this card had
-        // one) - this row now lives inside Home's own List/ScrollView, and a
-        // scrollable view nested inside another fights it for vertical drag
-        // gestures. Letting the row grow to fit the text instead, capped at
-        // a generous line limit, avoids that entirely.
-        VStack(alignment: .leading, spacing: 8) {
-            Text(viewModel.transcript.isEmpty ? "Tap the record button and start speaking." : viewModel.transcript)
-                .font(.body)
-                .foregroundStyle(viewModel.transcript.isEmpty ? .secondary : .primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .lineLimit(10)
-                .textSelection(.enabled)
-
-            HStack {
-                if let tag = viewModel.lastLanguageTag {
-                    LanguageBadge(language: tag, components: viewModel.lastLanguageComponents)
-                }
-                Text("\(viewModel.wordCount) words · \(Int(viewModel.lastDuration))s")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .brandCard()
+        .padding(.vertical, 4)
     }
 
     private var actionButtons: some View {
-        HStack(spacing: Constants.standardPadding) {
+        HStack(spacing: 24) {
             Button {
                 UIPasteboard.general.string = viewModel.transcript
                 showCopiedConfirmation = true
             } label: {
                 Label("Copy", systemImage: "doc.on.doc")
             }
-            .disabled(viewModel.transcript.isEmpty)
 
             ShareLink(item: viewModel.transcript) {
                 Label("Share", systemImage: "square.and.arrow.up")
             }
-            .disabled(viewModel.transcript.isEmpty)
 
             Button(role: .destructive) {
                 viewModel.clearTranscript()
             } label: {
                 Label("Clear", systemImage: "trash")
             }
-            .disabled(viewModel.transcript.isEmpty)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.borderless)
         .tint(Brand.goldDeep)
         .labelStyle(.iconOnly)
         .font(.title3)

@@ -15,7 +15,7 @@ final class AppLaunchUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.tabButton("Home").waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Start recording"].exists)
+        XCTAssertTrue(app.buttons["Start recording"].existsAfterScrolling(in: app))
     }
 
     func testAllThreeTabsExist() throws {

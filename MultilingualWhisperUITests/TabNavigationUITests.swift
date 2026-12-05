@@ -41,6 +41,6 @@ final class TabNavigationUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
 
         app.tabButton("Home").tap()
-        XCTAssertTrue(app.buttons["Start recording"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Start recording"].existsAfterScrolling(in: app))
     }
 }

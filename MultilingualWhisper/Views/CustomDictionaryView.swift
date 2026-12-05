@@ -28,14 +28,6 @@ struct CustomDictionaryView: View {
             // where this lived in the first release and real testing showed
             // nobody found it. A feature nobody can see is the same as a
             // feature that doesn't exist.
-            Section {
-                NavigationLink {
-                    LanguageKeywordsView(languageKeywords: languageKeywords)
-                } label: {
-                    languageWordsRow
-                }
-            }
-
             if dictionaryService.entries.isEmpty {
                 Section {
                     emptyState
@@ -43,7 +35,15 @@ struct CustomDictionaryView: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
             } else {
-                entryListSection
+                entryListSections
+            }
+
+            Section {
+                NavigationLink {
+                    LanguageKeywordsView(languageKeywords: languageKeywords)
+                } label: {
+                    languageWordsRow
+                }
             }
         }
         .listStyle(.insetGrouped)
@@ -53,8 +53,11 @@ struct CustomDictionaryView: View {
                 ContentUnavailableView.search(text: searchText)
             }
         }
-        .navigationTitle("Custom Dictionary")
+        .navigationTitle("Dictionary")
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                if !dictionaryService.entries.isEmpty { EditButton() }
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu {
                     Button {
@@ -116,22 +119,12 @@ struct CustomDictionaryView: View {
     }
 
     private var languageWordsRow: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "text.bubble.fill")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 38, height: 38)
-                .background(Brand.goldGradient, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Language Words")
-                    .font(.headline)
-                    .foregroundStyle(Brand.ink)
-                Text("Import a WhatsApp chat to teach new words, or review what's already been added.")
-                    .font(.caption)
-                    .foregroundStyle(Brand.inkSoft)
-            }
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Language Words")
+            Text("Import a WhatsApp chat to teach new words, or review what's been added.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
-        .padding(.vertical, 4)
     }
 
     private var emptyState: some View {
@@ -147,22 +140,61 @@ struct CustomDictionaryView: View {
         }
     }
 
-    private var entryListSection: some View {
-        Section {
-            ForEach(filteredEntries) { entry in
-                Button {
-                    editorMode = .edit(entry)
-                } label: {
-                    DictionaryEntryRow(entry: entry)
-                }
-                .buttonStyle(.plain)
+    private static let classifier = RuleBasedLanguageClassifier()
+
+    /// Which language an entry reads as, for its badge and its group. Arabic
+    /// script is Arabic; otherwise the same word-list classifier the app uses.
+    private static func language(of entry: DictionaryEntry) -> LanguageType {
+        let text = ([entry.replacement] + entry.spokenForms).joined(separator: " ")
+        if text.unicodeScalars.contains(where: { (0x0600...0x06FF).contains($0.value) }) { return .arabic }
+        return classifier.classify(text: text).languageTag
+    }
+
+    private var namesEntries: [DictionaryEntry] {
+        filteredEntries.filter { ![.malay, .arabic].contains(Self.language(of: $0)) }
+    }
+
+    private var malayArabicEntries: [DictionaryEntry] {
+        filteredEntries.filter { [.malay, .arabic].contains(Self.language(of: $0)) }
+    }
+
+    @ViewBuilder
+    private var entryListSections: some View {
+        if !namesEntries.isEmpty {
+            Section {
+                entryRows(namesEntries)
+            } header: {
+                Text("Names and words")
             }
-            .onDelete { offsets in
-                let ids = offsets.map { filteredEntries[$0].id }
-                for id in ids { dictionaryService.remove(id: id) }
+        }
+        if !malayArabicEntries.isEmpty {
+            Section {
+                entryRows(malayArabicEntries)
+            } header: {
+                Text("Malay and Arabic")
+            } footer: {
+                Text("Words like lah, leh and lor are never changed. Corrections only fix the names and spellings you add.")
             }
-        } footer: {
-            Text("Corrections apply to every transcript, with every model, in one pass. Longer phrases win, and each spoken form belongs to one correction only.")
+        } else if !namesEntries.isEmpty {
+            Section {} footer: {
+                Text("Words like lah, leh and lor are never changed. Corrections only fix the names and spellings you add.")
+            }
+        }
+    }
+
+    private func entryRows(_ entries: [DictionaryEntry]) -> some View {
+        ForEach(entries) { entry in
+            Button {
+                editorMode = .edit(entry)
+            } label: {
+                let language = Self.language(of: entry)
+                DictionaryEntryRow(entry: entry, badge: [.malay, .arabic].contains(language) ? language : nil)
+            }
+            .buttonStyle(.plain)
+        }
+        .onDelete { offsets in
+            let ids = offsets.map { entries[$0].id }
+            for id in ids { dictionaryService.remove(id: id) }
         }
     }
 
@@ -205,6 +237,7 @@ struct CustomDictionaryView: View {
 
 private struct DictionaryEntryRow: View {
     let entry: DictionaryEntry
+    var badge: LanguageType?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -241,6 +274,7 @@ private struct DictionaryEntryRow: View {
                 .font(.caption)
                 .foregroundStyle(.tertiary)
             }
+            if let badge { LanguageBadge(language: badge) }
             Image(systemName: "chevron.right")
                 .font(.caption)
                 .foregroundStyle(.tertiary)

@@ -37,6 +37,13 @@ final class TranscriptionViewModel {
     let audioService: AudioService
     private let whisperService: WhisperService
     private let settings: AppSettings
+    /// Lets a running Flow session step aside while this recorder holds the
+    /// microphone: `suspend` before it starts, `resume` as soon as it stops.
+    struct MicHandOff {
+        let suspend: () -> Void
+        let resume: () -> Void
+    }
+    var micHandOff: MicHandOff?
     private var activeModelContext: ModelContext?
     private var liveUpdateTask: Task<Void, Never>?
     private var isLiveTranscribing = false
@@ -96,6 +103,7 @@ final class TranscriptionViewModel {
                 return
             }
             microphonePermissionDenied = false
+            micHandOff?.suspend()
             do {
                 audioService.vadEnabled = settings.autoStopOnSilence
                 audioService.vadThreshold = settings.vadSensitivity
@@ -118,6 +126,7 @@ final class TranscriptionViewModel {
                 DebugLogger.shared.log("recording started", category: "viewmodel")
             } catch {
                 DebugLogger.shared.log("startRecording failed: \(error)", category: "viewmodel")
+                micHandOff?.resume()
                 phase = .error(error.localizedDescription)
             }
         }
@@ -177,6 +186,7 @@ final class TranscriptionViewModel {
         liveUpdateTask?.cancel()
         liveUpdateTask = nil
         let samples = audioService.stopRecording()
+        micHandOff?.resume()
         let duration = recordingElapsed
         // Kept before decoding, so History can re-run it with another model.
         let audioFileName = settings.keepRecentAudio && !samples.isEmpty ? UtteranceAudioStore.save(samples: samples) : nil

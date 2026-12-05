@@ -537,4 +537,46 @@ final class FlowSessionEngineTests: XCTestCase {
         XCTAssertNil(DictationHandoff.pendingCommand())
         XCTAssertEqual(DictationHandoff.pending()?.text, "new line")
     }
+
+    // MARK: - Microphone hand-off to the app's own recorder
+
+    func testSuspendDoesNothingWhenNoSessionIsActive() {
+        let engine = makeEngine(returning: MockWhisperEngine(text: "x"))
+        XCTAssertFalse(engine.suspendForAppRecording())
+        XCTAssertFalse(engine.isSuspendedForApp)
+    }
+
+    func testSuspendStepsAsideButKeepsTheSession() {
+        let engine = makeEngine(returning: MockWhisperEngine(text: "x"))
+        engine.test_markActive()
+
+        XCTAssertTrue(engine.suspendForAppRecording())
+
+        XCTAssertTrue(engine.isActive)
+        XCTAssertTrue(engine.isSuspendedForApp)
+        // The shared flag is what lets AudioService record, and tells the keyboard
+        // nothing is listening right now.
+        XCTAssertFalse(FlowSessionState.isActive)
+    }
+
+    func testKeyboardStartSignalIsIgnoredWhileSuspended() {
+        let engine = makeEngine(returning: MockWhisperEngine(text: "x"))
+        engine.test_markActive()
+        engine.suspendForAppRecording()
+
+        engine.test_handleStartSignal()
+
+        XCTAssertFalse(engine.isRecording)
+    }
+
+    func testEndingWhileSuspendedClearsEverything() {
+        let engine = makeEngine(returning: MockWhisperEngine(text: "x"))
+        engine.test_markActive()
+        engine.suspendForAppRecording()
+
+        engine.end()
+
+        XCTAssertFalse(engine.isActive)
+        XCTAssertFalse(engine.isSuspendedForApp)
+    }
 }

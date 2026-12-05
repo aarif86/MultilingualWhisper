@@ -35,6 +35,9 @@ final class FlowSessionEngine {
     private(set) var isActive = false
     private(set) var isRecording = false
     private(set) var lastError: String?
+    /// The session is still on, but the microphone has been handed to the app's
+    /// own recorder for one phrase. See `suspendForAppRecording`.
+    private(set) var isSuspendedForApp = false
 
     private let audioEngine = AVAudioEngine()
     private let whisperService: WhisperService
@@ -175,6 +178,7 @@ final class FlowSessionEngine {
         isCapturingUtterance = false
         isCommandUtterance = false
         isRecording = false
+        isSuspendedForApp = false
         samples.removeAll(keepingCapacity: true)
         idleTimer?.invalidate()
         idleTimer = nil
@@ -184,6 +188,53 @@ final class FlowSessionEngine {
         FlowSessionState.clear()
         DarwinNotification.post(FlowSessionState.stateChanged)
         DebugLogger.shared.log("FlowSession ended", category: "flow")
+    }
+
+    // MARK: - Microphone hand-off (app recorder <-> Flow session)
+
+    /// The app's own record button and the Flow session cannot hold the microphone
+    /// at once. Instead of refusing ("Turn off Flow first"), the session steps aside
+    /// for the length of one app recording and takes the microphone back after.
+    /// While suspended the keyboard sees Flow as not active, which is true: nothing
+    /// is listening for it. Returns false when there is nothing to hand over.
+    @discardableResult
+    func suspendForAppRecording() -> Bool {
+        guard isActive, !isSuspendedForApp else { return false }
+        isCapturingUtterance = false
+        isCommandUtterance = false
+        isRecording = false
+        samples.removeAll(keepingCapacity: true)
+        stopEngine()
+        isSuspendedForApp = true
+        FlowSessionState.isActive = false
+        FlowSessionState.isRecording = false
+        FlowSessionState.utteranceStartedAt = nil
+        DarwinNotification.post(FlowSessionState.stateChanged)
+        DebugLogger.shared.log("FlowSession suspended for an app recording", category: "flow")
+        return true
+    }
+
+    /// Takes the microphone back after `suspendForAppRecording`. If the audio
+    /// session will not start again the session ends, so the Live Activity and the
+    /// keyboard never claim Flow is on when it is not.
+    func resumeAfterAppRecording() {
+        guard isActive, isSuspendedForApp else { return }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.record, mode: .default, options: [.duckOthers])
+            try session.setActive(true, options: .notifyOthersOnDeactivation)
+            try startEngine()
+        } catch {
+            lastError = "Flow could not take the microphone back: \(error.localizedDescription)"
+            DebugLogger.shared.log("FlowSession resume failed: \(error)", category: "flow")
+            end()
+            return
+        }
+        isSuspendedForApp = false
+        FlowSessionState.isActive = true
+        touchIdleDeadline()
+        DarwinNotification.post(FlowSessionState.stateChanged)
+        DebugLogger.shared.log("FlowSession resumed after an app recording", category: "flow")
     }
 
     // MARK: - Live Activity ("Flow is on" in the Dynamic Island / Lock Screen)
@@ -246,7 +297,7 @@ final class FlowSessionEngine {
 
     private func handleStartSignal() {
         DebugLogger.shared.log("FlowSession received startUtterance, isActive=\(isActive) alreadyCapturing=\(isCapturingUtterance)", category: "flow")
-        guard isActive, !isCapturingUtterance else { return }
+        guard isActive, !isSuspendedForApp, !isCapturingUtterance else { return }
         samples.removeAll(keepingCapacity: true)
         silenceStartDate = nil
         isCapturingUtterance = true
@@ -545,6 +596,11 @@ extension FlowSessionEngine {
     /// of logic that produced two real bugs (see project memory) pure code
     /// review didn't catch, without the timing-dependent flakiness real
     /// notification posting or a bare sleep-and-hope would add.
+    func test_markSuspended() {
+        isSuspendedForApp = true
+        FlowSessionState.isActive = false
+    }
+
     func test_markActive() {
         isActive = true
         FlowSessionState.isActive = true

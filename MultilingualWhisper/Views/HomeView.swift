@@ -206,6 +206,11 @@ struct HomeView: View {
             .frame(maxWidth: .infinity)
             .padding(.top, 6)
 
+            if viewModel.isRecording {
+                LevelWaveform(level: viewModel.recordingLevel)
+                    .transition(.opacity)
+            }
+
             Text(statusLine)
                 .font(.footnote)
                 .monospacedDigit()
@@ -239,6 +244,7 @@ struct HomeView: View {
             }
         }
         .padding(.vertical, 8)
+        .animation(.easeInOut(duration: 0.2), value: viewModel.isRecording)
     }
 
     private var statusLine: String {

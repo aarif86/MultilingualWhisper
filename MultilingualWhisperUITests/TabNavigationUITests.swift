@@ -21,7 +21,15 @@ final class TabNavigationUITests: XCTestCase {
 
         app.tabBars.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Set up the Nasar Flow keyboard"].exists)
+        // The Form is lazy: the Keyboard section sits below the fold on a small
+        // screen, so scroll until the row has been created.
+        let keyboardRow = app.buttons["Set up the Nasar Flow keyboard"]
+        var swipes = 0
+        while !keyboardRow.exists && swipes < 4 {
+            app.swipeUp()
+            swipes += 1
+        }
+        XCTAssertTrue(keyboardRow.exists)
     }
 
     func testCanNavigateBackToHomeTabFromSettings() throws {

@@ -1,0 +1,34 @@
+name: Watch build
+
+# Builds the Apple Watch companion for the Watch Simulator (no signing, no
+# secrets). The Watch app is not part of the iPhone release yet - see the
+# NasarFlowWatch comment in project.yml. The iPhone-side half (WatchBridge) is
+# compiled and unit-tested by ci.yml like everything else.
+
+on:
+  pull_request:
+    paths: ['NasarFlowWatch/**', 'MultilingualWhisper/WatchShared/**', 'project.yml', '.github/workflows/watch.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: watch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: brew install xcodegen && xcodegen generate
+      - name: Build the Watch app for the Watch Simulator
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project MultilingualWhisper.xcodeproj \
+            -scheme NasarFlowWatch \
+            -destination 'generic/platform=watchOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO | tail -n 60

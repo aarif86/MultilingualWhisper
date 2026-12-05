@@ -67,3 +67,27 @@ struct LevelWaveform: View {
         return 6 + CGFloat(pattern) * 38 * l
     }
 }
+
+/// The sound-bar "N" from the Gold Glass identity: seven rounded bars, the
+/// outer two full height and the five between stepping down the diagonal.
+/// Drawn in the current foreground style, sized by its frame.
+struct NMark: View {
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            let bar = w * 3 / 28
+            // x offsets, top and height as fractions of the 28 x 28 design grid.
+            let bars: [(x: CGFloat, y: CGFloat, h: CGFloat)] = [
+                (1, 3, 22), (5.7, 5, 8), (10.4, 8.5, 8), (15.1, 11.5, 8), (19.8, 15, 8), (24, 3, 22)
+            ]
+            ForEach(0..<bars.count, id: \.self) { i in
+                Capsule()
+                    .frame(width: bar, height: h * bars[i].h / 28)
+                    .position(x: w * (bars[i].x + 1.5) / 28, y: h * (bars[i].y + bars[i].h / 2) / 28)
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+}

@@ -66,6 +66,7 @@ struct OnboardingView: View {
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
                 .tint(Brand.goldSolid)
+                .shadow(color: Brand.goldSolid.opacity(0.45), radius: 12, y: 6)
                 .accessibilityIdentifier("onboarding.continue")
 
                 if page == 2 {
@@ -119,15 +120,24 @@ struct OnboardingView: View {
                 .fill(Brand.goldGradient)
                 .frame(width: 76, height: 76)
                 .overlay(
-                    Image(systemName: "mic.fill")
-                        .font(.system(size: 34, weight: .semibold))
+                    NMark()
+                        .frame(width: 44, height: 44)
                         .foregroundStyle(.white)
                 )
-                .shadow(color: Brand.goldSolid.opacity(0.35), radius: 14, y: 8)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 19, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0)],
+                                           startPoint: .top, endPoint: .center),
+                            lineWidth: 1
+                        )
+                )
+                .shadow(color: Brand.goldSolid.opacity(0.5), radius: 18, y: 10)
                 .accessibilityHidden(true)
                 .padding(.top, 12)
 
-            Text("Say it how you say it.")
+            // "you" in the deep gold (text role, 4.5:1 on both themes).
+            (Text("Say it how ") + Text("you").foregroundStyle(Brand.goldDeep) + Text(" say it."))
                 .font(.brandSerif(38))
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)

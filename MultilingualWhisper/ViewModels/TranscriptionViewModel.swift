@@ -17,6 +17,8 @@ final class TranscriptionViewModel {
     private(set) var transcript: String = ""
     private(set) var lastModelUsed: WhisperModelType?
     private(set) var lastLanguageTag: LanguageType?
+    /// The untouched decode for the Clean / Raw control on Home.
+    private(set) var lastRawText: String?
     /// Which specific languages made up `lastLanguageTag` when it's `.mixed` -
     /// e.g. `[.arabic, .malay, .singlish]` - so the UI can show "Arabic + Malay
     /// + Singlish" instead of a generic "Mixed". See `LanguageClassification`.
@@ -72,6 +74,7 @@ final class TranscriptionViewModel {
         transcript = ""
         lastModelUsed = nil
         lastLanguageTag = nil
+        lastRawText = nil
         lastLanguageComponents = []
         lastDuration = 0
         if case .error = phase { phase = .idle }
@@ -218,11 +221,12 @@ final class TranscriptionViewModel {
                 }
                 lastModelUsed = result.modelUsed
                 lastLanguageTag = result.languageTag
+                lastRawText = whisperService.lastRawText
                 lastLanguageComponents = result.languageComponents
                 lastDuration = duration
                 phase = .idle
 
-                saveToHistory(text: finalText, model: result.modelUsed, language: result.languageTag, duration: duration, audioFileName: audioFileName, confidence: result.confidence)
+                saveToHistory(text: finalText, model: result.modelUsed, language: result.languageTag, duration: duration, audioFileName: audioFileName, confidence: result.confidence, rawText: whisperService.lastRawText)
                 if let timings = whisperService.lastTimings {
                     let stage = StageTimings(recordedAt: Date(), source: "app", capture: duration, decode: timings.decode, format: timings.format, handoff: nil)
                     LatencyLog.shared.record(stage)
@@ -235,9 +239,9 @@ final class TranscriptionViewModel {
         }
     }
 
-    private func saveToHistory(text: String, model: WhisperModelType, language: LanguageType, duration: TimeInterval, audioFileName: String?, confidence: Float) {
+    private func saveToHistory(text: String, model: WhisperModelType, language: LanguageType, duration: TimeInterval, audioFileName: String?, confidence: Float, rawText: String? = nil) {
         guard !text.isEmpty, let context = activeModelContext else { return }
-        let record = Transcription(text: text, duration: duration, languageUsed: language, modelUsed: model, audioFileName: audioFileName, confidence: confidence)
+        let record = Transcription(text: text, duration: duration, languageUsed: language, modelUsed: model, audioFileName: audioFileName, confidence: confidence, rawText: rawText)
         context.insert(record)
         try? context.save()
     }

@@ -15,10 +15,7 @@ struct HomeView: View {
     @State private var historyViewModel = HistoryViewModel()
     @State private var showCopiedConfirmation = false
     @State private var showDeleteAllConfirmation = false
-    @State private var showKeyboardSetup = false
-    // Survives relaunches on purpose - once dismissed (or once Flow's been
-    // turned on for real), there's no reason to keep asking.
-    @AppStorage("hasSeenKeyboardSetupNudge") private var hasSeenKeyboardSetupNudge = false
+    @State private var showRaw = false
     let flowSession: FlowSessionEngine
     private let whisperService: WhisperService
     // Stateless - see HistoryView's identical property for why this is
@@ -93,11 +90,9 @@ struct HomeView: View {
                 } footer: {
                     if let error = flowSession.lastError {
                         Text(error).foregroundStyle(.red)
+                    } else {
+                        Text(flowFooter)
                     }
-                }
-
-                if !hasSeenKeyboardSetupNudge {
-                    Section { keyboardSetupNudge }
                 }
 
                 Section {
@@ -150,9 +145,6 @@ struct HomeView: View {
             .alert("Copied to clipboard", isPresented: $showCopiedConfirmation) {
                 Button("OK", role: .cancel) {}
             }
-            .sheet(isPresented: $showKeyboardSetup) {
-                KeyboardSetupView()
-            }
             .confirmationDialog(
                 "Delete all transcriptions? This can't be undone.",
                 isPresented: $showDeleteAllConfirmation,
@@ -163,9 +155,6 @@ struct HomeView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             }
-            .onChange(of: flowSession.isActive) { _, isActive in
-                if isActive { hasSeenKeyboardSetupNudge = true }
-            }
         }
     }
 
@@ -173,47 +162,49 @@ struct HomeView: View {
 
     private var flowRow: some View {
         Toggle(isOn: flowToggleBinding) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Flow")
-                Text(flowStatusText)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                Image(systemName: "bolt.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(Brand.goldSolid, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Flow")
+                    Text("Dictate in any app from the keyboard")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .tint(Brand.goldSolid)
     }
 
-    private var flowStatusText: String {
-        if flowSession.isRecording { return "Listening\u{2026}" }
-        if flowSession.isActive { return "On. Dictate from the keyboard in any app." }
-        return "Off. Turn on to dictate from the keyboard."
+    private var flowFooter: String {
+        if flowSession.isRecording { return "Flow is listening\u{2026}" }
+        if flowSession.isActive { return "Flow is on. Tap the gold mic on the keyboard, or here." }
+        return "Turn Flow on to dictate from the keyboard in any app."
     }
 
-    // MARK: - Recorder (one mic button, transcript, copy/share/clear)
+    // MARK: - Recorder (one gold mic, the result, Clean / Raw)
+
+    /// Raw only differs from Clean once the dictionary or cleanup changed something.
+    private var hasRawVersion: Bool {
+        guard let raw = viewModel.lastRawText, !raw.isEmpty else { return false }
+        return raw != viewModel.transcript
+    }
+
+    private var shownTranscript: String {
+        showRaw && hasRawVersion ? (viewModel.lastRawText ?? viewModel.transcript) : viewModel.transcript
+    }
 
     private var recorder: some View {
-        VStack(spacing: 16) {
-            Text(viewModel.transcript.isEmpty ? "Tap the microphone and start speaking." : viewModel.transcript)
-                .font(.body)
-                .foregroundStyle(viewModel.transcript.isEmpty ? .secondary : .primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .lineLimit(10)
-                .textSelection(.enabled)
-
-            if let tag = viewModel.lastLanguageTag, !viewModel.transcript.isEmpty {
-                HStack {
-                    LanguageBadge(language: tag, components: viewModel.lastLanguageComponents)
-                    Text("\(viewModel.wordCount) words \u{00B7} \(Int(viewModel.lastDuration))s")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                }
-            }
-
+        VStack(spacing: 10) {
             RecordButton(isRecording: viewModel.isRecording, level: viewModel.recordingLevel) {
                 viewModel.toggleRecording(modelContext: modelContext)
             }
             .frame(maxWidth: .infinity)
+            .padding(.top, 6)
 
             Text(statusLine)
                 .font(.footnote)
@@ -221,15 +212,31 @@ struct HomeView: View {
                 .foregroundStyle(.secondary)
 
             if !viewModel.transcript.isEmpty {
-                actionButtons
-            }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        if let tag = viewModel.lastLanguageTag {
+                            LanguageBadge(language: tag, components: viewModel.lastLanguageComponents)
+                        }
+                        Text("Just now \u{00B7} \(Int(viewModel.lastDuration)) s")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(shownTranscript)
+                        .font(.body)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
 
-            Button {
-                viewModel.cycleLanguageMode()
-            } label: {
-                LabeledContent("Language", value: viewModel.languageModeLabel)
+                    if hasRawVersion {
+                        Picker("Version", selection: $showRaw) {
+                            Text("Clean").tag(false)
+                            Text("Raw").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    actionButtons
+                }
+                .padding(.top, 6)
             }
-            .disabled(viewModel.isRecording || viewModel.phase == .transcribing)
         }
         .padding(.vertical, 8)
     }
@@ -238,52 +245,26 @@ struct HomeView: View {
         switch viewModel.phase {
         case .recording: return elapsedLabel
         case .transcribing: return "Transcribing\u{2026}"
-        case .idle, .error: return " "
+        case .idle, .error: return "Tap to dictate \u{00B7} Singlish, Malay, Arabic"
         }
-    }
-
-    private var keyboardSetupNudge: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Turn on dictation everywhere")
-                    .font(.headline)
-                Spacer()
-                Button {
-                    hasSeenKeyboardSetupNudge = true
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Dismiss")
-            }
-            Text("Set up the Nasar Flow keyboard once, then dictate straight into Messages, Notes, or any app. No need to open Nasar Flow first.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Button("Set Up Keyboard") {
-                showKeyboardSetup = true
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Brand.goldSolid)
-        }
-        .padding(.vertical, 4)
     }
 
     private var actionButtons: some View {
         HStack(spacing: 24) {
             Button {
-                UIPasteboard.general.string = viewModel.transcript
+                UIPasteboard.general.string = shownTranscript
                 showCopiedConfirmation = true
             } label: {
                 Label("Copy", systemImage: "doc.on.doc")
             }
 
-            ShareLink(item: viewModel.transcript) {
+            ShareLink(item: shownTranscript) {
                 Label("Share", systemImage: "square.and.arrow.up")
             }
 
             Button(role: .destructive) {
                 viewModel.clearTranscript()
+                showRaw = false
             } label: {
                 Label("Clear", systemImage: "trash")
             }
@@ -293,6 +274,7 @@ struct HomeView: View {
         .labelStyle(.iconOnly)
         .font(.title3)
         .frame(maxWidth: .infinity)
+        .padding(.top, 2)
     }
 
     private var elapsedLabel: String {
@@ -347,33 +329,36 @@ struct HomeView: View {
     }
 
     private func row(for transcription: Transcription) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if transcription.isFailedWithAudio {
-                Label(
-                    transcription.canRetry
-                        ? "Couldn't transcribe - audio kept. Hold to retry with another model."
-                        : "Couldn't transcribe, and the audio has since been cleared.",
-                    systemImage: "exclamationmark.triangle"
-                )
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            } else {
-                Text(transcription.text)
-                    .lineLimit(3)
-            }
-
-            HStack(spacing: 6) {
-                Text(transcription.date, format: .dateTime.hour().minute())
-                Text("· \(Int(transcription.duration))s ·")
-                LanguageBadge(language: transcription.languageUsed, components: languageComponents(for: transcription))
-                if transcription.isLowConfidence {
-                    Label("Unsure", systemImage: "questionmark.circle")
-                        .foregroundStyle(.orange)
-                        .accessibilityLabel("Low confidence - worth checking before sending")
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                if transcription.isFailedWithAudio {
+                    Label(
+                        transcription.canRetry
+                            ? "Couldn't transcribe - audio kept. Hold to retry with another model."
+                            : "Couldn't transcribe, and the audio has since been cleared.",
+                        systemImage: "exclamationmark.triangle"
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                } else {
+                    Text(transcription.text)
+                        .lineLimit(2)
                 }
+
+                HStack(spacing: 6) {
+                    Text(transcription.date, format: .dateTime.hour().minute())
+                    Text("\u{00B7} On device")
+                    if transcription.isLowConfidence {
+                        Label("Unsure", systemImage: "questionmark.circle")
+                            .foregroundStyle(.orange)
+                            .accessibilityLabel("Low confidence - worth checking before sending")
+                    }
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+            LanguageBadge(language: transcription.languageUsed, components: languageComponents(for: transcription))
         }
         .swipeActions {
             Button("Delete", role: .destructive) {
@@ -385,6 +370,13 @@ struct HomeView: View {
                 UIPasteboard.general.string = transcription.text
             } label: {
                 Label("Copy", systemImage: "doc.on.doc")
+            }
+            if let raw = transcription.rawText, !raw.isEmpty, raw != transcription.text {
+                Button {
+                    UIPasteboard.general.string = raw
+                } label: {
+                    Label("Copy Raw", systemImage: "text.quote")
+                }
             }
             ShareLink(item: transcription.text) {
                 Label("Share", systemImage: "square.and.arrow.up")

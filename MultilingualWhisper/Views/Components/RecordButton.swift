@@ -8,21 +8,23 @@ struct RecordButton: View {
     var body: some View {
         Button(action: action) {
             ZStack {
+                // One solid gold mic with a soft halo (terracotta while recording),
+                // as in the mockup. Solid fill so the white glyph keeps its contrast.
                 Circle()
-                    .fill(isRecording ? Brand.terracottaGradient : Brand.goldGradient)
+                    .fill(isRecording ? Brand.terracotta : Brand.goldSolid)
                     .frame(width: Constants.recordButtonSize, height: Constants.recordButtonSize)
-                    .shadow(color: (isRecording ? Brand.terracotta : Brand.goldSolid).opacity(0.45), radius: 16, y: 8)
                     .overlay(
                         Circle()
-                            .strokeBorder((isRecording ? Brand.terracotta : Brand.goldSolid).opacity(0.16), lineWidth: 9)
-                            .frame(width: Constants.recordButtonSize + 18, height: Constants.recordButtonSize + 18)
+                            .strokeBorder((isRecording ? Brand.terracotta : Brand.goldSolid).opacity(0.14), lineWidth: 7)
+                            .frame(width: Constants.recordButtonSize + 14, height: Constants.recordButtonSize + 14)
                     )
                     .scaleEffect(isRecording ? 1 + CGFloat(level) * 0.12 : 1)
 
                 Image(systemName: isRecording ? "stop.fill" : "mic.fill")
-                    .font(.system(size: 32, weight: .semibold))
+                    .font(.system(size: 34, weight: .semibold))
                     .foregroundStyle(.white)
             }
+            .frame(width: Constants.recordButtonSize + 28, height: Constants.recordButtonSize + 28)
         }
         .buttonStyle(.plain)
         .animation(.easeOut(duration: 0.1), value: level)

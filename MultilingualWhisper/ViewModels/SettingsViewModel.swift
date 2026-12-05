@@ -60,6 +60,16 @@ final class SettingsViewModel {
         set { settings.vocabularyHints = newValue }
     }
 
+    var flowIdleMinutes: Int {
+        get { settings.flowIdleMinutes }
+        set { settings.flowIdleMinutes = newValue }
+    }
+
+    var showLiveActivity: Bool {
+        get { settings.showLiveActivity }
+        set { settings.showLiveActivity = newValue }
+    }
+
     var saveDebugAudio: Bool {
         get { settings.saveDebugAudio }
         set { settings.saveDebugAudio = newValue }

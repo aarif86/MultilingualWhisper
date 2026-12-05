@@ -11,7 +11,7 @@ final class TabNavigationUITests: XCTestCase {
         app.launch()
 
         app.tabBars.buttons["Dictionary"].tap()
-        XCTAssertTrue(app.navigationBars["Custom Dictionary"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Dictionary"].waitForExistence(timeout: 5))
     }
 
     func testSwitchingToSettingsTabShowsSettingsScreen() throws {

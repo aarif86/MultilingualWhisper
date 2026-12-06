@@ -6,7 +6,7 @@
 #
 # NOT YET BUILT ON A MAC. First job: see if it compiles (mac.yml, manual start).
 # The keyboard, Lock Screen widgets and Watch app are iPhone only, so the Mac
-# target lists its own dependencies without them.
+# targets in project.yml carry platformFilter: iOS, so the Mac skips them.
 
 include:
   - project.yml
@@ -21,7 +21,3 @@ targets:
       path: Generated/Info.plist
       properties:
         LSApplicationCategoryType: public.app-category.productivity
-    dependencies:
-      - framework: vendor/whisper.cpp/build-apple/whisper.xcframework
-        embed: true
-      - package: ZIPFoundation

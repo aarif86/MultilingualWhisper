@@ -1,8 +1,10 @@
 name: Mac build (first check)
 
-# Manual start only. Tries to compile the Mac Catalyst version of Nasar Flow with
+# Starts by hand, and once on a PR that changes the Mac files. Tries to compile the Mac Catalyst version of Nasar Flow with
 # no signing and no secrets. Uses GitHub's Mac, so start it by hand.
 on:
+  pull_request:
+    paths: ['project-mac.yml', '.github/workflows/mac.yml']
   workflow_dispatch:
 
 jobs:

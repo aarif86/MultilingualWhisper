@@ -1,0 +1,110 @@
+name: Store screenshots
+
+# Takes App Store screenshots in the iOS Simulator at 6.9" iPhone (Pro Max) and
+# 13" iPad, from a Debug build launched with --demo-data (sample history and
+# dictionary entries, compiled out of Release). Raw shots are uploaded as a
+# workflow artifact and pushed to the `store-screenshots-raw` branch.
+# Ported from PrayerTimesAsia. Keyboard shots are not possible here: the
+# Simulator cannot enable a third-party keyboard from a script, so those are
+# taken by hand from TestFlight.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/store-screenshots.yml']
+
+concurrency:
+  group: store-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: macos-26
+    permissions:
+      contents: write   # only to publish the store-screenshots-raw branch
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Cache whisper.xcframework
+        id: whisper-cache
+        uses: actions/cache@v4
+        with:
+          path: vendor/whisper.cpp/build-apple
+          key: whisper-xcframework-${{ hashFiles('vendor/whisper.cpp/src/**', 'vendor/whisper.cpp/include/**', 'vendor/whisper.cpp/ggml/**', 'vendor/whisper.cpp/build-xcframework.sh') }}
+
+      - name: Build whisper.xcframework
+        if: steps.whisper-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          brew install cmake || true
+          cd vendor/whisper.cpp
+          chmod +x build-xcframework.sh
+          ./build-xcframework.sh
+
+      - run: brew install xcodegen && xcodegen generate
+
+      - name: Build for Simulator
+        run: |
+          xcodebuild build \
+            -project MultilingualWhisper.xcodeproj \
+            -scheme MultilingualWhisper \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Capture on iPhone Pro Max and iPad Pro 13"
+        run: |
+          set -euo pipefail
+          BUNDLE=com.multilingualwhisper.app
+          APP=$(find build/dd/Build/Products -name 'MultilingualWhisper.app' -path '*iphonesimulator*' | head -n1)
+          mkdir -p shots
+          capture() { # $1 = device-name pattern, $2 = file prefix
+            local prefix=$2
+            UDID=$(xcrun simctl list devices available -j | jq -r --arg p "$1" '
+              [.devices | to_entries[] | .value[] | select(.isAvailable and (.name | test($p)))][-1].udid')
+            if [ -z "$UDID" ] || [ "$UDID" = "null" ]; then xcrun simctl list devices available; exit 1; fi
+            xcrun simctl list devices -j | jq -r --arg u "$UDID" '.devices[][] | select(.udid == $u) | "Using \(.name)"'
+            xcrun simctl boot "$UDID" || true
+            xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+            xcrun simctl install "$UDID" "$APP"
+            shot() { # $1 = file name, rest = launch arguments
+              local name=$1; shift
+              xcrun simctl terminate "$UDID" "$BUNDLE" || true
+              xcrun simctl launch "$UDID" "$BUNDLE" "$@"
+              sleep "${WAIT:-8}"
+              xcrun simctl io "$UDID" screenshot "shots/$prefix-$name.png"
+            }
+            shot 1-home       --demo-data --tab home
+            shot 2-dictionary --demo-data --tab dictionary
+            shot 3-settings   --demo-data --tab settings
+            xcrun simctl shutdown "$UDID" || true
+          }
+          capture 'iPhone.*Pro Max' iphone
+          capture 'iPad Pro.*13' ipad
+          ls -l shots
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-screenshots-raw
+          path: shots/
+
+      - name: Publish the store-screenshots-raw branch
+        if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          set -euo pipefail
+          cd shots
+          git init -q -b store-screenshots-raw
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Store screenshots for ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" store-screenshots-raw

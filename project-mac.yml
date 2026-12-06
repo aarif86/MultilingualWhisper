@@ -1,0 +1,23 @@
+# First step for a Mac version of Nasar Flow (Mac Catalyst, same approach as
+# Prayer Times Asia). The iPhone project is generated from project.yml alone, so
+# nothing here can change the iPhone build.
+#
+#   xcodegen generate --spec project-mac.yml
+#
+# NOT YET BUILT ON A MAC. First job: see if it compiles (mac.yml, manual start).
+# The keyboard, Lock Screen widgets and Watch app are iPhone only, so the Mac
+# targets in project.yml carry platformFilter: iOS, so the Mac skips them.
+
+include:
+  - project.yml
+
+settings:
+  base:
+    SUPPORTS_MACCATALYST: YES
+
+targets:
+  MultilingualWhisper:
+    info:
+      path: Generated/Info.plist
+      properties:
+        LSApplicationCategoryType: public.app-category.productivity

@@ -1,0 +1,38 @@
+name: Mac build (first check)
+
+# Starts by hand, and once on a PR that changes the Mac files. Tries to compile the Mac Catalyst version of Nasar Flow with
+# no signing and no secrets. Uses GitHub's Mac, so start it by hand.
+on:
+  pull_request:
+    paths: ['project-mac.yml', '.github/workflows/mac.yml']
+  workflow_dispatch:
+
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Build whisper.xcframework
+        run: |
+          set -euo pipefail
+          brew install cmake || true
+          cd vendor/whisper.cpp
+          chmod +x build-xcframework.sh
+          ./build-xcframework.sh
+          echo "Slices in the framework:"
+          ls build-apple/whisper.xcframework
+      - run: brew install xcodegen && xcodegen generate --spec project-mac.yml
+      - name: Build for Mac Catalyst
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project MultilingualWhisper.xcodeproj \
+            -scheme MultilingualWhisper \
+            -destination 'generic/platform=macOS,variant=Mac Catalyst' \
+            CODE_SIGNING_ALLOWED=NO | tail -n 80

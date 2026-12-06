@@ -17,4 +17,4 @@ xcodegen generate
 # Xcode Cloud will not fetch Swift packages unless a Package.resolved file sits
 # inside the project, and XcodeGen does not write one. Copy in the pinned one.
 mkdir -p MultilingualWhisper.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
-cp ci_scripts/Package.resolved MultilingualWhisper.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+cp ci_scripts/Package.resolved.json MultilingualWhisper.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved

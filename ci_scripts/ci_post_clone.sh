@@ -14,3 +14,6 @@ if [ ! -d vendor/whisper.cpp/build-apple ]; then
 fi
 sed -i '' -E "s/^([[:space:]]*)PROVISIONING_PROFILE_SPECIFIER:.*$/\\1DEVELOPMENT_TEAM: ${CI_TEAM_ID:-U5RH897WA9}/" project.yml
 xcodegen generate
+# Xcode Cloud will not fetch Swift packages by itself unless a Package.resolved
+# file sits inside the project, and XcodeGen does not write one. Make it here.
+xcodebuild -resolvePackageDependencies -project MultilingualWhisper.xcodeproj
